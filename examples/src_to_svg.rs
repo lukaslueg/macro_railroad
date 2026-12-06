@@ -1,5 +1,3 @@
-extern crate macro_railroad;
-
 use std::fs;
 use std::io;
 

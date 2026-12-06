@@ -67,14 +67,12 @@
 //!
 //! assert!(dia.to_string().starts_with("<svg"));
 //! ```
-#[macro_use]
-pub extern crate syn;
-
 pub mod diagram;
 pub mod lowering;
 pub mod parser;
 
 pub use railroad;
+pub use syn;
 
 use syn::parse::Result;
 

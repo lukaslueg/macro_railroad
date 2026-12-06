@@ -2,10 +2,10 @@
 
 use proc_macro2::{Delimiter, Ident, Literal, Spacing, TokenStream, TokenTree};
 
-use syn::Lifetime;
 use syn::ext::IdentExt;
 use syn::parse::{Error, Parse, ParseBuffer, ParseStream, Result};
 use syn::token::{Brace, Bracket, Dollar, Paren};
+use syn::{Lifetime, Token, braced, bracketed, custom_keyword, parenthesized};
 
 #[derive(Debug)]
 pub struct MacroRules {
