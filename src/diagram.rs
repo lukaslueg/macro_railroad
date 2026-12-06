@@ -242,7 +242,7 @@ pub fn into_diagram(
 
     let seq = railroad::Sequence::new(vec![
         Box::new(railroad::SimpleStart) as Box<dyn railroad::Node>,
-        Box::new(into_primitive(mr.rules)),
+        into_primitive(mr.rules),
         Box::new(railroad::SimpleEnd),
     ]);
 
