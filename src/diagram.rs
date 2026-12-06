@@ -296,6 +296,7 @@ fn into_primitive(m: lowering::Matcher) -> Box<dyn railroad::Node> {
         )),
         lowering::Matcher::Comment(s) => Box::new(railroad::Comment::new(s)),
         lowering::Matcher::Optional(o) => Box::new(railroad::Optional::new(into_primitive(*o))),
+        lowering::Matcher::Choice(s) if s.is_empty() => Box::new(railroad::Empty),
         lowering::Matcher::Choice(s) => {
             /// Maximum number of rows per column
             const MAX_ROWS_PER_COLUMN: usize = 5;

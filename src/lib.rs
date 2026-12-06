@@ -110,6 +110,29 @@ mod tests {
     use super::*;
     use lowering::{MacroRules, Matcher};
 
+    #[test]
+    fn empty_choices_render_as_empty_nodes() {
+        let render = |rules| {
+            let tree = MacroRules {
+                name: "example".to_owned(),
+                rules,
+            };
+            diagram::into_diagram(tree, true).to_string()
+        };
+
+        assert_eq!(render(Matcher::Choice(vec![])), render(Matcher::Empty));
+        assert_eq!(
+            render(Matcher::Sequence(vec![
+                Matcher::Literal("prefix".to_owned()),
+                Matcher::Choice(vec![]),
+            ])),
+            render(Matcher::Sequence(vec![
+                Matcher::Literal("prefix".to_owned()),
+                Matcher::Empty,
+            ])),
+        );
+    }
+
     #[cfg(feature = "resvg")]
     #[test]
     fn fragment_colors_follow_the_selected_theme() {
