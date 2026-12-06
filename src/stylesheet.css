@@ -16,6 +16,10 @@
   fill: hsl(60, 100%, 25%);
 }
 
+.railroad-themed .fragment_expr_2021 > .nonterminal > rect {
+  fill: #806040;
+}
+
 .railroad-themed .fragment_pat > .nonterminal > rect {
   fill: hsl(195, 100%, 25%);
 }
@@ -78,6 +82,12 @@
 .railroad-theme-light-safe .fragment_expr > .nonterminal > rect,
 .railroad-theme-rust .fragment_expr > .nonterminal > rect {
   fill: yellow;
+}
+
+.railroad-theme-light .fragment_expr_2021 > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_expr_2021 > .nonterminal > rect,
+.railroad-theme-rust .fragment_expr_2021 > .nonterminal > rect {
+  fill: palegoldenrod;
 }
 
 .railroad-theme-light .fragment_pat > .nonterminal > rect,

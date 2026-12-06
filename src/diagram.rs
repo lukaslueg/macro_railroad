@@ -180,6 +180,12 @@ fn create_legend(tree: &mut lowering::MacroRules) -> Option<impl railroad::Node 
             (parser::Fragment::Block, true) => "are blocks.",
             (parser::Fragment::Expr, false) => "is an expression.",
             (parser::Fragment::Expr, true) => "are expressions.",
+            (parser::Fragment::Expr2021, false) => {
+                "is an expr_2021 expression."
+            }
+            (parser::Fragment::Expr2021, true) => {
+                "are expr_2021 expressions."
+            }
             (parser::Fragment::Ident, false) => "is an identifier.",
             (parser::Fragment::Ident, true) => "are identifiers.",
             (parser::Fragment::Item, false) => "is an item.",
@@ -271,6 +277,7 @@ fn fragment_to_class(f: &parser::Fragment) -> railroad::AttributeValue {
         parser::Fragment::Ident => railroad::attr_value!("fragment_ident"),
         parser::Fragment::Path => railroad::attr_value!("fragment_path"),
         parser::Fragment::Expr => railroad::attr_value!("fragment_expr"),
+        parser::Fragment::Expr2021 => railroad::attr_value!("fragment_expr_2021"),
         parser::Fragment::Pat => railroad::attr_value!("fragment_pat"),
         parser::Fragment::PatParam => railroad::attr_value!("fragment_pat_param"),
         parser::Fragment::Stmt => railroad::attr_value!("fragment_stmt"),

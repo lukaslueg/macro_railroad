@@ -140,7 +140,8 @@ mod tests {
         use railroad::render::{FitTo, to_png};
         use railroad::resvg::tiny_skia::{ColorU8, Pixmap};
 
-        let parsed = parser::parse("macro_rules! example { ($item:expr) => {} }").unwrap();
+        let parsed =
+            parser::parse("macro_rules! example { ($item:expr, $old:expr_2021) => {} }").unwrap();
         let mut diagram = diagram::into_diagram(parsed.into(), false);
         diagram.embed_bundled_css();
         diagram.add_css(diagram::DEFAULT_CSS);
@@ -164,6 +165,15 @@ mod tests {
                 pixmap.pixels().contains(&fill),
                 "wrong expr fill for {theme:?}"
             );
+            let expr_2021_fill = if theme.is_light() {
+                ColorU8::from_rgba(238, 232, 170, 255)
+            } else {
+                ColorU8::from_rgba(128, 96, 64, 255)
+            };
+            assert!(
+                pixmap.pixels().contains(&expr_2021_fill.premultiply()),
+                "wrong expr_2021 fill for {theme:?}"
+            );
         }
     }
 
@@ -172,6 +182,17 @@ mod tests {
         let src = r#"macro_rules! m { ($x:pat_param) => {} }"#;
         let svg = to_diagram(src).unwrap();
         assert!(svg.contains("fragment_pat_param"));
+    }
+
+    #[test]
+    fn expr_2021_and_expr_render_as_distinct_fragments() {
+        let src = r#"macro_rules! m { ($x:expr_2021) => {}; ($x:expr) => {} }"#;
+        let svg = to_diagram(src).unwrap();
+
+        assert_eq!(svg.matches("class=\"fragment_expr_2021\"").count(), 2);
+        assert_eq!(svg.matches("class=\"fragment_expr\"").count(), 2);
+        assert!(svg.contains("is an expr_2021 expression."));
+        assert!(svg.contains("is an expression."));
     }
 
     #[test]

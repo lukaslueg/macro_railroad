@@ -73,6 +73,7 @@ pub enum Fragment {
     Vis,
     Literal,
     Lifetime,
+    Expr2021,
 }
 
 fn unexpected_token(token: TokenTree) -> Error {
@@ -339,6 +340,7 @@ impl Parse for Fragment {
             "ident" => Ok(Fragment::Ident),
             "path" => Ok(Fragment::Path),
             "expr" => Ok(Fragment::Expr),
+            "expr_2021" => Ok(Fragment::Expr2021),
             "ty" => Ok(Fragment::Ty),
             "pat" => Ok(Fragment::Pat),
             "pat_param" => Ok(Fragment::PatParam),
