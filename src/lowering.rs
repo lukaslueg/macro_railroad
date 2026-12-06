@@ -116,6 +116,9 @@ impl Matcher {
         visitor.visit(self);
     }
 
+    /// Tests whether any node in this tree matches the predicate.
+    ///
+    /// The predicate is called only until the first match.
     pub fn any<F: FnMut(&Self) -> bool>(&self, predicate: F) -> bool {
         let mut s = SearchVisitor::new(predicate);
         s.visit(self);
@@ -239,9 +242,12 @@ impl<F> SearchVisitor<F> {
 
 impl<F: FnMut(&Matcher) -> bool> InspectVisitor for SearchVisitor<F> {
     fn visit(&mut self, m: &Matcher) {
+        if self.found {
+            return;
+        }
         if (self.predicate)(m) {
             self.found = true;
-        } else if !self.found {
+        } else {
             self.visit_children(m);
         }
     }
