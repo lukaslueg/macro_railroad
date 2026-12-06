@@ -65,6 +65,18 @@ jobs:
             examples/syn_examples.html
             examples/various_examples.html
 
+  msrv:
+    name: MSRV (Rust 1.88, ${{ matrix.features }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        features: [--no-default-features, --all-features]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.88.0
+      - run: cargo check --all-targets ${{ matrix.features }}
+
   semver:
     name: Semver check
     runs-on: ubuntu-latest
