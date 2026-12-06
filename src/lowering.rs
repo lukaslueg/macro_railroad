@@ -363,13 +363,7 @@ impl Normalizer {
             return (true, m.pop().unwrap());
         }
 
-        if let Some(idx) = m.iter().enumerate().find_map(|(idx, e)| {
-            if matches!(e, Matcher::Empty) {
-                Some(idx)
-            } else {
-                None
-            }
-        }) {
+        if let Some(idx) = m.iter().position(|e| matches!(e, Matcher::Empty)) {
             // A Choice with an Empty in it is an Optional(Choice)
             m.remove(idx);
             let mut new_m = Matcher::Optional(Box::new(Matcher::Choice(m)));
@@ -396,22 +390,14 @@ impl Normalizer {
         }
 
         // Duplicates in a Choice can be removed
-        if m.len() > 1 {
-            let mut refs = m.iter().enumerate().collect::<Vec<_>>();
-            refs.sort_unstable_by_key(|(_idx, e)| *e);
-            if let Some(idx) =
-                refs.iter()
-                    .rev()
-                    .zip(refs.iter().rev().skip(1))
-                    .find_map(
-                        |((_, e1), (idx, e2))| {
-                            if e1 == e2 { Some(*idx) } else { None }
-                        },
-                    )
-            {
-                m.remove(idx);
-                return (true, Matcher::Choice(m));
-            }
+        let mut refs = m.iter().enumerate().collect::<Vec<_>>();
+        refs.sort_unstable_by_key(|(_idx, e)| *e);
+        if let Some(idx) = refs.windows(2).rev().find_map(|pair| {
+            let (idx, earlier) = pair[0];
+            (earlier == pair[1].1).then_some(idx)
+        }) {
+            m.remove(idx);
+            return (true, Matcher::Choice(m));
         }
 
         // Duplicates of a Repeat's content and other elements can be deduplicated in a Choice
