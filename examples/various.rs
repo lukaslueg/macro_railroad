@@ -2,6 +2,8 @@ use std::fs;
 use std::io;
 use std::io::Write;
 
+use railroad::Node;
+
 pub const CSS: &str = r#"
 svg.railroad {
     border: 1px solid;
@@ -19,6 +21,13 @@ div.example {
     padding: 15px;
     margin: 25px;
     height: fit-content;
+}
+
+.diagram-themes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    margin-bottom: 0.75rem;
 }
 
 div.dia {
@@ -44,6 +53,34 @@ pre.rust {
 	color: moccasin;
 	padding: 10px;
 }"#;
+
+const THEMES: [(&str, &str); 8] = [
+    ("light", "Light"),
+    ("dark", "Dark"),
+    ("rust", "Rust"),
+    ("coal", "Coal"),
+    ("navy", "Navy"),
+    ("ayu", "Ayu"),
+    ("light-safe", "Light (render-safe)"),
+    ("dark-safe", "Dark (render-safe)"),
+];
+
+const THEME_SCRIPT: &str = r#"<script>
+function setDiagramTheme(radio) {
+    for (const diagram of radio.closest('.example').querySelectorAll('.dia > svg.railroad')) {
+        const themeClasses = [...diagram.classList].filter(name => name.startsWith('railroad-theme-'));
+        diagram.classList.remove(...themeClasses);
+        diagram.classList.add(radio.value);
+    }
+}
+
+document.querySelector('.examples').addEventListener('change', event => {
+    if (event.target.matches('.diagram-themes input:checked')) {
+        setDiagramTheme(event.target);
+    }
+});
+document.querySelectorAll('.diagram-themes input:checked').forEach(setDiagramTheme);
+</script>"#;
 
 #[allow(clippy::type_complexity)]
 fn to_diagram(
@@ -76,19 +113,19 @@ pub fn to_example_page(
     println!("Generating `{}`, written to `{}`.", title, outp_filename);
     let mut outp = fs::File::create(outp_filename)?;
 
-    outp.write_all(b"<html><head>")?;
-    outp.write_all(b"<style type=\"text/css\">")?;
+    let title = railroad::svg::encode_minimal(title);
+    write!(
+        outp,
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>{title}</title><style>"
+    )?;
     outp.write_all(railroad::DEFAULT_CSS.as_bytes())?;
     outp.write_all(macro_railroad::diagram::DEFAULT_CSS.as_bytes())?;
     outp.write_all(CSS.as_bytes())?;
     outp.write_all(b"</style>")?;
     outp.write_all(b"</head><body>")?;
 
-    write!(outp, "<h1>{}</h1>", railroad::svg::encode_minimal(title))?;
-    outp.write_all(b"<div>")?;
-    let mut names = Vec::with_capacity(examples.len());
-    outp.write_all(b"<div class=\"examples\">")?;
-    for src in examples {
+    write!(outp, "<h1>{title}</h1><div class=\"examples\">")?;
+    for (index, src) in examples.iter().enumerate() {
         let (name, mut dia, mut dia_opt) = to_diagram(src);
         dia.set_theme(railroad::Theme::Light);
         dia_opt.set_theme(railroad::Theme::Light);
@@ -102,50 +139,52 @@ pub fn to_example_page(
         let fragment = name.replace('#', "%23");
         write!(
             outp,
-            "<a href=\"#{}\">",
-            railroad::svg::encode_minimal(&fragment)
-        )?;
-        write!(
-            outp,
-            "<h3>Macro <i>`{}`</i></h3></a>",
+            "<h2><a href=\"#{}\">Macro <code>{}</code></a></h2>",
+            railroad::svg::encode_minimal(&fragment),
             railroad::svg::encode_minimal(&name)
         )?;
-        names.push(name);
         write!(
             outp,
             "<pre class=\"rust\">{}</pre><br>",
             railroad::svg::encode_minimal(src)
         )?;
+        outp.write_all(b"<fieldset class=\"diagram-themes\"><legend>Diagram theme</legend>")?;
+        for (theme, label) in THEMES {
+            let checked = if theme == "light" { " checked" } else { "" };
+            write!(
+                outp,
+                "<label><input type=\"radio\" name=\"theme-{index}\" value=\"railroad-theme-{theme}\"{checked}> {label}</label>"
+            )?;
+        }
+        outp.write_all(b"</fieldset>")?;
         let dia_svg = dia.to_string();
         let dia_opt_svg = dia_opt.to_string();
         if dia_svg != dia_opt_svg {
             write!(
                 outp,
-                "<input class=\"opt_ckbox\" type=\"checkbox\" checked><label>Optimized layout</label>"
+                "<input id=\"optimized-layout-{index}\" class=\"opt_ckbox\" type=\"checkbox\" checked><label for=\"optimized-layout-{index}\">Optimized layout</label>"
             )?;
             write!(
                 outp,
-                "<div style=\"width: {}; height:auto\" class=\"dia unoptimized\">{}</div>",
-                (&dia as &dyn railroad::Node).width(),
-                dia_svg
+                "<div style=\"width: {}px; height: auto\" class=\"dia unoptimized\">{dia_svg}</div>",
+                dia.width()
             )?;
             write!(
                 outp,
-                "<div style=\"width: {}; height: auto\" class=\"dia optimized\">{}</div>",
-                (&dia_opt as &dyn railroad::Node).width(),
-                dia_opt_svg
+                "<div style=\"width: {}px; height: auto\" class=\"dia optimized\">{dia_opt_svg}</div>",
+                dia_opt.width()
             )?;
         } else {
             write!(
                 outp,
-                "<div style=\"width: {}; height: auto\" class=\"dia\">{}</div>",
-                (&dia_opt as &dyn railroad::Node).width(),
-                dia_opt_svg
+                "<div style=\"width: {}px; height: auto\" class=\"dia\">{dia_opt_svg}</div>",
+                dia_opt.width()
             )?;
         }
         outp.write_all(b"</div>")?;
     }
     outp.write_all(b"</div>")?;
+    outp.write_all(THEME_SCRIPT.as_bytes())?;
     outp.write_all(b"</body></html>")?;
     Ok(())
 }
@@ -1040,6 +1079,7 @@ $ left : expr , $ right : expr , $ ( $ arg : tt ) + ) => { ... };
         r#"macro_rules! fragments { (
 $block:block
 $expr:expr
+$expr_2021:expr_2021
 $ident:ident
 $item:item
 $lifetime:lifetime

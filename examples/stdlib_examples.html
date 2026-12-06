@@ -1,4 +1,4 @@
-<html><head><style type="text/css">/*
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Examples from the standard library</title><style>/*
 The Rust, Coal, Navy, and Ayu palettes are derived from mdBook (MPL-2.0).
 https://github.com/rust-lang/mdBook/blob/b90df240a318da0c59ec3efe6b75a58f63c6c459/crates/mdbook-html/front-end/css/variables.css
 
@@ -291,6 +291,10 @@ can override them with their own stylesheets.
   fill: hsl(60, 100%, 25%);
 }
 
+.railroad-themed .fragment_expr_2021 > .nonterminal > rect {
+  fill: #806040;
+}
+
 .railroad-themed .fragment_pat > .nonterminal > rect {
   fill: hsl(195, 100%, 25%);
 }
@@ -353,6 +357,12 @@ can override them with their own stylesheets.
 .railroad-theme-light-safe .fragment_expr > .nonterminal > rect,
 .railroad-theme-rust .fragment_expr > .nonterminal > rect {
   fill: yellow;
+}
+
+.railroad-theme-light .fragment_expr_2021 > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_expr_2021 > .nonterminal > rect,
+.railroad-theme-rust .fragment_expr_2021 > .nonterminal > rect {
+  fill: palegoldenrod;
 }
 
 .railroad-theme-light .fragment_pat > .nonterminal > rect,
@@ -451,6 +461,13 @@ div.example {
     height: fit-content;
 }
 
+.diagram-themes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
 div.dia {
     max-width: 100%;
     max-height: 100%;
@@ -473,7 +490,7 @@ pre.rust {
 	background-color: darkslategray;
 	color: moccasin;
 	padding: 10px;
-}</style></head><body><h1>Examples from the standard library</h1><div><div class="examples"><div class="example" id="vec"><a href="#vec"><h3>Macro <i>`vec`</i></h3></a><pre class="rust">macro_rules! vec {&#10;    ( $ elem : expr ; $ n : expr ) =&gt; { ... };&#10;    ( $ ( $ x : expr ) , * ) =&gt; { ... };&#10;    ( $ ( $ x : expr , ) * ) =&gt; { ... };&#10;}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 343; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 343 283">
+}</style></head><body><h1>Examples from the standard library</h1><div class="examples"><div class="example" id="vec"><h2><a href="#vec">Macro <code>vec</code></a></h2><pre class="rust">macro_rules! vec {&#10;    ( $ elem : expr ; $ n : expr ) =&gt; { ... };&#10;    ( $ ( $ x : expr ) , * ) =&gt; { ... };&#10;    ( $ ( $ x : expr , ) * ) =&gt; { ... };&#10;}</pre><br><fieldset class="diagram-themes"><legend>Diagram theme</legend><label><input type="radio" name="theme-0" value="railroad-theme-light" checked> Light</label><label><input type="radio" name="theme-0" value="railroad-theme-dark"> Dark</label><label><input type="radio" name="theme-0" value="railroad-theme-rust"> Rust</label><label><input type="radio" name="theme-0" value="railroad-theme-coal"> Coal</label><label><input type="radio" name="theme-0" value="railroad-theme-navy"> Navy</label><label><input type="radio" name="theme-0" value="railroad-theme-ayu"> Ayu</label><label><input type="radio" name="theme-0" value="railroad-theme-light-safe"> Light (render-safe)</label><label><input type="radio" name="theme-0" value="railroad-theme-dark-safe"> Dark (render-safe)</label></fieldset><input id="optimized-layout-0" class="opt_ckbox" type="checkbox" checked><label for="optimized-layout-0">Optimized layout</label><div style="width: 343px; height: auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 343 283">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -599,7 +616,7 @@ are expressions.</text>
 </g>
 </g>
 </svg>
-</div><div style="width: 343; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 343 267">
+</div><div style="width: 343px; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 343 267">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -716,7 +733,7 @@ are expressions.</text>
 </g>
 </g>
 </svg>
-</div></div><div class="example" id="println"><a href="#println"><h3>Macro <i>`println`</i></h3></a><pre class="rust">macro_rules! println {&#10;    () =&gt; { ... };&#10;    ($fmt:expr) =&gt; { ... };&#10;    ($fmt:expr, $($arg:tt)*) =&gt; { ... };&#10;}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 343; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 343 244">
+</div></div><div class="example" id="println"><h2><a href="#println">Macro <code>println</code></a></h2><pre class="rust">macro_rules! println {&#10;    () =&gt; { ... };&#10;    ($fmt:expr) =&gt; { ... };&#10;    ($fmt:expr, $($arg:tt)*) =&gt; { ... };&#10;}</pre><br><fieldset class="diagram-themes"><legend>Diagram theme</legend><label><input type="radio" name="theme-1" value="railroad-theme-light" checked> Light</label><label><input type="radio" name="theme-1" value="railroad-theme-dark"> Dark</label><label><input type="radio" name="theme-1" value="railroad-theme-rust"> Rust</label><label><input type="radio" name="theme-1" value="railroad-theme-coal"> Coal</label><label><input type="radio" name="theme-1" value="railroad-theme-navy"> Navy</label><label><input type="radio" name="theme-1" value="railroad-theme-ayu"> Ayu</label><label><input type="radio" name="theme-1" value="railroad-theme-light-safe"> Light (render-safe)</label><label><input type="radio" name="theme-1" value="railroad-theme-dark-safe"> Dark (render-safe)</label></fieldset><input id="optimized-layout-1" class="opt_ckbox" type="checkbox" checked><label for="optimized-layout-1">Optimized layout</label><div style="width: 343px; height: auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 343 244">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -813,7 +830,7 @@ is a token tree.</text>
 </g>
 </g>
 </svg>
-</div><div style="width: 384; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 384 228">
+</div><div style="width: 384px; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 384 228">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -892,7 +909,7 @@ is a token tree.</text>
 </g>
 </g>
 </svg>
-</div></div><div class="example" id="assert_eq"><a href="#assert_eq"><h3>Macro <i>`assert_eq`</i></h3></a><pre class="rust">macro_rules! assert_eq {&#10;    ( $ left : expr , $ right : expr ) =&gt; { ... };&#10;    ( $ left : expr , $ right : expr , ) =&gt; { ... };&#10;    (&#10;$ left : expr , $ right : expr , $ ( $ arg : tt ) + ) =&gt; { ... };&#10;}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 404; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 404 242">
+</div></div><div class="example" id="assert_eq"><h2><a href="#assert_eq">Macro <code>assert_eq</code></a></h2><pre class="rust">macro_rules! assert_eq {&#10;    ( $ left : expr , $ right : expr ) =&gt; { ... };&#10;    ( $ left : expr , $ right : expr , ) =&gt; { ... };&#10;    (&#10;$ left : expr , $ right : expr , $ ( $ arg : tt ) + ) =&gt; { ... };&#10;}</pre><br><fieldset class="diagram-themes"><legend>Diagram theme</legend><label><input type="radio" name="theme-2" value="railroad-theme-light" checked> Light</label><label><input type="radio" name="theme-2" value="railroad-theme-dark"> Dark</label><label><input type="radio" name="theme-2" value="railroad-theme-rust"> Rust</label><label><input type="radio" name="theme-2" value="railroad-theme-coal"> Coal</label><label><input type="radio" name="theme-2" value="railroad-theme-navy"> Navy</label><label><input type="radio" name="theme-2" value="railroad-theme-ayu"> Ayu</label><label><input type="radio" name="theme-2" value="railroad-theme-light-safe"> Light (render-safe)</label><label><input type="radio" name="theme-2" value="railroad-theme-dark-safe"> Dark (render-safe)</label></fieldset><input id="optimized-layout-2" class="opt_ckbox" type="checkbox" checked><label for="optimized-layout-2">Optimized layout</label><div style="width: 404px; height: auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 404 242">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -1048,7 +1065,7 @@ is a token tree.</text>
 </g>
 </g>
 </svg>
-</div><div style="width: 452; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 452 211">
+</div><div style="width: 452px; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 452 211">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -1145,7 +1162,7 @@ is a token tree.</text>
 </g>
 </g>
 </svg>
-</div></div><div class="example" id="panic"><a href="#panic"><h3>Macro <i>`panic`</i></h3></a><pre class="rust">macro_rules! panic {&#10;    () =&gt; { ... };&#10;    ($msg:expr) =&gt; { ... };&#10;    ($msg:expr,) =&gt; { ... };&#10;    ($fmt:expr, $($arg:tt)+) =&gt; { ... };&#10;}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 343; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 343 260">
+</div></div><div class="example" id="panic"><h2><a href="#panic">Macro <code>panic</code></a></h2><pre class="rust">macro_rules! panic {&#10;    () =&gt; { ... };&#10;    ($msg:expr) =&gt; { ... };&#10;    ($msg:expr,) =&gt; { ... };&#10;    ($fmt:expr, $($arg:tt)+) =&gt; { ... };&#10;}</pre><br><fieldset class="diagram-themes"><legend>Diagram theme</legend><label><input type="radio" name="theme-3" value="railroad-theme-light" checked> Light</label><label><input type="radio" name="theme-3" value="railroad-theme-dark"> Dark</label><label><input type="radio" name="theme-3" value="railroad-theme-rust"> Rust</label><label><input type="radio" name="theme-3" value="railroad-theme-coal"> Coal</label><label><input type="radio" name="theme-3" value="railroad-theme-navy"> Navy</label><label><input type="radio" name="theme-3" value="railroad-theme-ayu"> Ayu</label><label><input type="radio" name="theme-3" value="railroad-theme-light-safe"> Light (render-safe)</label><label><input type="radio" name="theme-3" value="railroad-theme-dark-safe"> Dark (render-safe)</label></fieldset><input id="optimized-layout-3" class="opt_ckbox" type="checkbox" checked><label for="optimized-layout-3">Optimized layout</label><div style="width: 343px; height: auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 343 260">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -1265,7 +1282,7 @@ is a token tree.</text>
 </g>
 </g>
 </svg>
-</div><div style="width: 343; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 343 244">
+</div><div style="width: 343px; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 343 244">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -1370,4 +1387,19 @@ is a token tree.</text>
 </g>
 </g>
 </svg>
-</div></div></div></body></html>
+</div></div></div><script>
+function setDiagramTheme(radio) {
+    for (const diagram of radio.closest('.example').querySelectorAll('.dia > svg.railroad')) {
+        const themeClasses = [...diagram.classList].filter(name => name.startsWith('railroad-theme-'));
+        diagram.classList.remove(...themeClasses);
+        diagram.classList.add(radio.value);
+    }
+}
+
+document.querySelector('.examples').addEventListener('change', event => {
+    if (event.target.matches('.diagram-themes input:checked')) {
+        setDiagramTheme(event.target);
+    }
+});
+document.querySelectorAll('.diagram-themes input:checked').forEach(setDiagramTheme);
+</script></body></html>

@@ -54,6 +54,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo run --example src_to_svg
       - run: cargo run --example various
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Download Nu checker
+        run: curl --fail --location --silent --show-error https://github.com/validator/validator/releases/download/latest/vnu.jar --output /tmp/vnu.jar
+      - name: Validate generated example pages
+        run: java -jar /tmp/vnu.jar --errors-only examples/*_examples.html
       - uses: actions/upload-artifact@v7
         with:
           name: generated-examples
