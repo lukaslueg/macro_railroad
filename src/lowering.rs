@@ -309,84 +309,71 @@ impl TransformVisitor for Ungrouper {
 pub struct Normalizer;
 
 impl Normalizer {
-    fn normalize_optional(m: Box<Matcher>) -> (bool, Matcher) {
+    fn normalize_optional(m: &mut Matcher) -> Option<Matcher> {
         // A nested Optional can be unnested
-        if let Matcher::Optional(c) = *m {
-            (true, Matcher::Optional(c))
-        } else if let Matcher::Empty = *m {
-            (true, Matcher::Empty)
+        if matches!(m, Matcher::Optional(_)) {
+            Some(std::mem::replace(m, Matcher::Empty))
+        } else if matches!(m, Matcher::Empty) {
+            Some(Matcher::Empty)
         } else {
-            (false, Matcher::Optional(m))
+            None
         }
     }
 
-    fn normalize_repeat(content: Box<Matcher>, separator: Option<String>) -> (bool, Matcher) {
-        if let Matcher::Empty = *content
-            && separator.is_none()
-        {
-            (true, Matcher::Empty)
-        } else {
-            (false, Matcher::Repeat { content, separator })
-        }
-    }
-
-    fn normalize_sequence(mut m: Vec<Matcher>) -> (bool, Matcher) {
+    fn normalize_sequence(m: &mut Vec<Matcher>) -> Option<Matcher> {
         if m.is_empty() {
             // An empty sequence is the empty element
-            (true, Matcher::Empty)
+            Some(Matcher::Empty)
         } else if m.len() == 1 {
             // A Sequence of exactly one element is that element
-            (true, m.pop().unwrap())
+            m.pop()
         } else if m.iter().any(|e| matches!(e, Matcher::Sequence(_))) {
             // A Sequence within a Sequence can be unpacked
             let mut new_v = Vec::with_capacity(m.len());
-            for e in m {
+            for e in std::mem::take(m) {
                 match e {
                     Matcher::Sequence(ee) => new_v.extend(ee),
                     other => new_v.push(other),
                 }
             }
-            (true, Matcher::Sequence(new_v))
+            Some(Matcher::Sequence(new_v))
         } else {
-            (false, Matcher::Sequence(m))
+            None
         }
     }
 
-    fn normalize_choice(mut m: Vec<Matcher>) -> (bool, Matcher) {
+    fn normalize_choice(m: &mut Vec<Matcher>) -> Option<Matcher> {
         if m.is_empty() {
             // An empty Choice is just the empty element
-            return (true, Matcher::Empty);
+            return Some(Matcher::Empty);
         }
 
         if m.len() == 1 {
             // A Choice of exactly one element is that element
-            return (true, m.pop().unwrap());
+            return m.pop();
         }
 
         if let Some(idx) = m.iter().position(|e| matches!(e, Matcher::Empty)) {
             // A Choice with an Empty in it is an Optional(Choice)
             m.remove(idx);
-            let mut new_m = Matcher::Optional(Box::new(Matcher::Choice(m)));
+            let mut new_m = Matcher::Optional(Box::new(Matcher::Choice(std::mem::take(m))));
             Normalizer.visit(&mut new_m);
-            return (true, new_m);
+            return Some(new_m);
         }
 
         // A Choice with an Optional in it is an Optional(Choice) with that
         // item being not optional
-        let mut changed = false;
-        for e in &mut m {
-            *e = match std::mem::replace(e, Matcher::Empty) {
-                Matcher::Optional(b) => {
-                    changed |= true;
-                    *b
-                }
-                other => other,
+        let mut unwrapped_optional = false;
+        for e in m.iter_mut() {
+            if let Matcher::Optional(inner) = e {
+                *e = std::mem::replace(&mut **inner, Matcher::Empty);
+                unwrapped_optional = true;
             }
         }
-        if changed {
-            let mut new_m = Matcher::Optional(Box::new(Matcher::Choice(m)));
+        if unwrapped_optional {
+            let mut new_m = Matcher::Optional(Box::new(Matcher::Choice(std::mem::take(m))));
             Normalizer.visit(&mut new_m);
-            return (true, new_m);
+            return Some(new_m);
         }
 
         // Duplicates in a Choice can be removed
@@ -397,7 +384,7 @@ impl Normalizer {
             (earlier == pair[1].1).then_some(idx)
         }) {
             m.remove(idx);
-            return (true, Matcher::Choice(m));
+            return Some(Matcher::Choice(std::mem::take(m)));
         }
 
         // Duplicates of a Repeat's content and other elements can be deduplicated in a Choice
@@ -409,27 +396,28 @@ impl Normalizer {
             }
         }) {
             m.remove(idx);
-            return (true, Matcher::Choice(m));
+            return Some(Matcher::Choice(std::mem::take(m)));
         }
 
-        (false, Matcher::Choice(m))
+        None
+    }
+
+    /// Return a replacement for one rewrite. Leave the node alone on `None`.
+    fn rewrite_once(m: &mut Matcher) -> Option<Matcher> {
+        match m {
+            Matcher::Optional(b) => Self::normalize_optional(b),
+            Matcher::Choice(b) => Self::normalize_choice(b),
+            Matcher::Sequence(b) => Self::normalize_sequence(b),
+            Matcher::Repeat { content, separator } => (matches!(**content, Matcher::Empty)
+                && separator.is_none())
+            .then_some(Matcher::Empty),
+            _ => None,
+        }
     }
 
     fn normalize(m: &mut Matcher) {
-        loop {
-            let changed;
-            (changed, *m) = match std::mem::replace(m, Matcher::Empty) {
-                Matcher::Optional(b) => Self::normalize_optional(b),
-                Matcher::Choice(b) => Self::normalize_choice(b),
-                Matcher::Sequence(b) => Self::normalize_sequence(b),
-                Matcher::Repeat { content, separator } => {
-                    Self::normalize_repeat(content, separator)
-                }
-                other => (false, other),
-            };
-            if !changed {
-                break;
-            }
+        while let Some(next) = Self::rewrite_once(m) {
+            *m = next;
         }
     }
 }
