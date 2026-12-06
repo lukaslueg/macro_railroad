@@ -76,16 +76,10 @@ pub fn to_example_page(
     println!("Generating `{}`, written to `{}`.", title, outp_filename);
     let mut outp = fs::File::create(outp_filename)?;
 
-    let style = macro_railroad::railroad::Stylesheet::Light;
-
     outp.write_all(b"<html><head>")?;
     outp.write_all(b"<style type=\"text/css\">")?;
-    outp.write_all(style.stylesheet().as_bytes())?;
-    outp.write_all(
-        macro_railroad::diagram::Stylesheet::matching(&style)
-            .stylesheet()
-            .as_bytes(),
-    )?;
+    outp.write_all(railroad::DEFAULT_CSS.as_bytes())?;
+    outp.write_all(macro_railroad::diagram::DEFAULT_CSS.as_bytes())?;
     outp.write_all(CSS.as_bytes())?;
     outp.write_all(b"</style>")?;
     outp.write_all(b"</head><body>")?;
@@ -95,17 +89,21 @@ pub fn to_example_page(
     let mut names = Vec::with_capacity(examples.len());
     outp.write_all(b"<div class=\"examples\">")?;
     for src in examples {
-        let (name, dia, dia_opt) = to_diagram(src);
+        let (name, mut dia, mut dia_opt) = to_diagram(src);
+        dia.set_theme(railroad::Theme::Light);
+        dia_opt.set_theme(railroad::Theme::Light);
         println!(" * `{}`", name);
         write!(
             outp,
             "<div class=\"example\" id=\"{}\">",
-            railroad::svg::encode_attribute(&name)
+            railroad::svg::encode_minimal(&name)
         )?;
+        // A raw Rust identifier can contain `#`, which needs URL escaping in the link.
+        let fragment = name.replace('#', "%23");
         write!(
             outp,
             "<a href=\"#{}\">",
-            railroad::svg::encode_attribute(&name)
+            railroad::svg::encode_minimal(&fragment)
         )?;
         write!(
             outp,

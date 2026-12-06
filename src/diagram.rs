@@ -4,28 +4,11 @@ use crate::lowering;
 use crate::parser;
 use std::collections;
 
-/// The default CSS used for macro-diagrams
-pub enum Stylesheet {
-    Light,
-    Dark,
-}
-
-impl Stylesheet {
-    pub const fn matching(other: &railroad::Stylesheet) -> Self {
-        if other.is_light() {
-            Self::Light
-        } else {
-            Self::Dark
-        }
-    }
-
-    pub const fn stylesheet(&self) -> &'static str {
-        match self {
-            Self::Light => include_str!("stylesheet_light.css"),
-            Self::Dark => include_str!("stylesheet_dark.css"),
-        }
-    }
-}
+/// Shared CSS for macro fragment colors and legends across all Railroad themes.
+///
+/// Use it alongside [`railroad::DEFAULT_CSS`]. Select a theme on the diagram
+/// with [`railroad::Diagram::set_theme`] or [`railroad::Diagram::add_stylesheet`].
+pub const DEFAULT_CSS: &str = include_str!("stylesheet.css");
 
 // TODO The transform causes problems with transform-box...
 
@@ -33,10 +16,10 @@ impl Stylesheet {
 ///
 /// Used for legend below the main diagram.
 #[derive(Debug)]
-struct Container<T: railroad::Node> {
+struct Container<T> {
     inner: T,
     padding: i64,
-    attributes: collections::HashMap<String, String>,
+    attributes: railroad::Attributes,
 }
 
 impl<T: railroad::Node> Container<T> {
@@ -44,12 +27,17 @@ impl<T: railroad::Node> Container<T> {
         Container {
             inner,
             padding,
-            attributes: collections::HashMap::new(),
+            attributes: railroad::Attributes::default(),
         }
     }
+}
 
-    pub fn attr(&mut self, key: String) -> collections::hash_map::Entry<'_, String, String> {
-        self.attributes.entry(key)
+impl<T> railroad::HasAttributes for Container<T> {
+    fn attr(
+        &mut self,
+        name: railroad::AttributeName,
+    ) -> collections::hash_map::Entry<'_, railroad::AttributeName, railroad::AttributeValue> {
+        self.attributes.entry(name)
     }
 }
 
@@ -73,16 +61,16 @@ impl<T: railroad::Node> railroad::Node for Container<T> {
         }
     }
     fn draw(&self, x: i64, y: i64, hdir: railroad::svg::HDir) -> railroad::svg::Element {
-        railroad::svg::Element::new("g")
+        railroad::svg::Element::new(railroad::element_name!("g"))
             .add(
-                railroad::svg::Element::new("rect")
-                    .set("x", &x)
-                    .set("y", &y)
-                    .set("height", &self.height())
-                    .set("width", &self.width()),
+                railroad::svg::Element::new(railroad::element_name!("rect"))
+                    .set(railroad::attr_name!("x"), x.into())
+                    .set(railroad::attr_name!("y"), y.into())
+                    .set(railroad::attr_name!("height"), self.height().into())
+                    .set(railroad::attr_name!("width"), self.width().into()),
             )
             .add(self.inner.draw(x + self.padding, y + self.padding, hdir))
-            .set_all(self.attributes.iter())
+            .extend_attributes(&self.attributes)
             .debug("Container", x, y, self)
     }
     fn draw_with_geometry(
@@ -92,13 +80,13 @@ impl<T: railroad::Node> railroad::Node for Container<T> {
         hdir: railroad::svg::HDir,
         geo: &railroad::NodeGeometry,
     ) -> railroad::svg::Element {
-        railroad::svg::Element::new("g")
+        railroad::svg::Element::new(railroad::element_name!("g"))
             .add(
-                railroad::svg::Element::new("rect")
-                    .set("x", &x)
-                    .set("y", &y)
-                    .set("height", &geo.height)
-                    .set("width", &geo.width),
+                railroad::svg::Element::new(railroad::element_name!("rect"))
+                    .set(railroad::attr_name!("x"), x.into())
+                    .set(railroad::attr_name!("y"), y.into())
+                    .set(railroad::attr_name!("height"), geo.height.into())
+                    .set(railroad::attr_name!("width"), geo.width.into()),
             )
             .add(self.inner.draw_with_geometry(
                 x + self.padding,
@@ -106,7 +94,7 @@ impl<T: railroad::Node> railroad::Node for Container<T> {
                 hdir,
                 &geo.children[0],
             ))
-            .set_all(self.attributes.iter())
+            .extend_attributes(&self.attributes)
             .debug("Container", x, y, self)
     }
 }
@@ -115,7 +103,7 @@ impl<T: railroad::Node> railroad::Node for Container<T> {
 #[derive(Debug)]
 struct FragmentNonTerminal {
     inner: railroad::NonTerminal,
-    class: &'static str,
+    class: railroad::AttributeValue,
 }
 
 impl railroad::Node for FragmentNonTerminal {
@@ -136,8 +124,8 @@ impl railroad::Node for FragmentNonTerminal {
     }
 
     fn draw(&self, x: i64, y: i64, hdir: railroad::svg::HDir) -> railroad::svg::Element {
-        railroad::svg::Element::new("g")
-            .set("class", self.class)
+        railroad::svg::Element::new(railroad::element_name!("g"))
+            .set(railroad::attr_name!("class"), self.class.clone())
             .add(self.inner.draw(x, y, hdir))
     }
 
@@ -148,8 +136,8 @@ impl railroad::Node for FragmentNonTerminal {
         hdir: railroad::svg::HDir,
         geo: &railroad::NodeGeometry,
     ) -> railroad::svg::Element {
-        railroad::svg::Element::new("g")
-            .set("class", self.class)
+        railroad::svg::Element::new(railroad::element_name!("g"))
+            .set(railroad::attr_name!("class"), self.class.clone())
             .add(self.inner.draw_with_geometry(x, y, hdir, geo))
     }
 
@@ -162,7 +150,7 @@ impl railroad::Node for FragmentNonTerminal {
         geo: &railroad::NodeGeometry,
     ) -> std::fmt::Result {
         let mut group = out.start_element("g")?;
-        group.attr("class", self.class)?;
+        group.attr(railroad::attr_name!("class"), self.class.clone());
         group.finish()?;
         self.inner.render_with_geometry(out, x, y, hdir, geo)?;
         out.end_element("g")
@@ -231,14 +219,17 @@ fn create_legend(tree: &mut lowering::MacroRules) -> Option<impl railroad::Node 
         );
         lines.push(Box::new(items) as Box<dyn railroad::Node>);
     }
+    use railroad::HasAttributes;
     let mut legend = Container::new(lines, 6);
     legend
-        .attr("class".to_owned())
-        .or_insert_with(Default::default)
-        .push_str(" legend");
+        .attr(railroad::attr_name!("class"))
+        .or_insert(railroad::attr_value!("legend"));
     Some(legend)
 }
 
+/// Build a diagram from a macro, with an optional legend.
+///
+/// Select a Railroad theme and supply both stylesheets before displaying it.
 #[must_use]
 #[allow(clippy::module_name_repetitions)]
 pub fn into_diagram(
@@ -265,32 +256,31 @@ pub fn into_diagram(
     }
 }
 
-/// Shorthand to add a `<style>` containing the default CSS to a diagram-element.
+/// Select a Railroad theme and embed the macro fragment and legend CSS.
 ///
-/// Should be called with the main diagram-element.
-pub fn add_default_css<T: railroad::Node>(
-    dia: &mut railroad::Diagram<T>,
-    style: &railroad::Stylesheet,
-) {
-    dia.add_css(Stylesheet::matching(style).stylesheet());
+/// Provide [`railroad::DEFAULT_CSS`] in the page or call
+/// [`railroad::Diagram::embed_bundled_css`] for a self-contained SVG.
+pub fn add_default_css<T: railroad::Node>(dia: &mut railroad::Diagram<T>, theme: &railroad::Theme) {
+    dia.set_theme(*theme);
+    dia.add_css(DEFAULT_CSS);
 }
 
-fn fragment_to_class(f: &parser::Fragment) -> &'static str {
+fn fragment_to_class(f: &parser::Fragment) -> railroad::AttributeValue {
     match f {
-        parser::Fragment::Ty => "fragment_ty",
-        parser::Fragment::Ident => "fragment_ident",
-        parser::Fragment::Path => "fragment_path",
-        parser::Fragment::Expr => "fragment_expr",
-        parser::Fragment::Pat => "fragment_pat",
-        parser::Fragment::PatParam => "fragment_pat_param",
-        parser::Fragment::Stmt => "fragment_stmt",
-        parser::Fragment::Block => "fragment_block",
-        parser::Fragment::Item => "fragment_item",
-        parser::Fragment::Meta => "fragment_meta",
-        parser::Fragment::Tt => "fragment_tt",
-        parser::Fragment::Vis => "fragment_vis",
-        parser::Fragment::Literal => "fragment_literal",
-        parser::Fragment::Lifetime => "fragment_lifetime",
+        parser::Fragment::Ty => railroad::attr_value!("fragment_ty"),
+        parser::Fragment::Ident => railroad::attr_value!("fragment_ident"),
+        parser::Fragment::Path => railroad::attr_value!("fragment_path"),
+        parser::Fragment::Expr => railroad::attr_value!("fragment_expr"),
+        parser::Fragment::Pat => railroad::attr_value!("fragment_pat"),
+        parser::Fragment::PatParam => railroad::attr_value!("fragment_pat_param"),
+        parser::Fragment::Stmt => railroad::attr_value!("fragment_stmt"),
+        parser::Fragment::Block => railroad::attr_value!("fragment_block"),
+        parser::Fragment::Item => railroad::attr_value!("fragment_item"),
+        parser::Fragment::Meta => railroad::attr_value!("fragment_meta"),
+        parser::Fragment::Tt => railroad::attr_value!("fragment_tt"),
+        parser::Fragment::Vis => railroad::attr_value!("fragment_vis"),
+        parser::Fragment::Literal => railroad::attr_value!("fragment_literal"),
+        parser::Fragment::Lifetime => railroad::attr_value!("fragment_lifetime"),
     }
 }
 

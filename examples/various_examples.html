@@ -1,142 +1,436 @@
-<html><head><style type="text/css">svg.railroad {
-background-color: hsl(30, 20%, 95%);
-background-size: 15px 15px;
-background-image: linear-gradient(to right, rgba(30, 30, 30, .05) 1px, transparent 1px),
-		  linear-gradient(to bottom, rgba(30, 30, 30, .05) 1px, transparent 1px);
+<html><head><style type="text/css">/*
+The Rust, Coal, Navy, and Ayu palettes are derived from mdBook (MPL-2.0).
+https://github.com/rust-lang/mdBook/blob/b90df240a318da0c59ec3efe6b75a58f63c6c459/crates/mdbook-html/front-end/css/variables.css
+
+Keep the common and theme-specific selectors at equal specificity so callers
+can override them with their own stylesheets.
+*/
+/* Grid backgrounds for browser rendering. */
+.railroad-theme-light {
+  background-color: hsl(30, 20%, 95%);
+  background-image: linear-gradient(to right, rgba(30, 30, 30, .05) 1px, transparent 1px),
+                    linear-gradient(to bottom, rgba(30, 30, 30, .05) 1px, transparent 1px);
 }
 
-svg.railroad rect.railroad_canvas {
-stroke-width: 0px;
-fill: none;
+.railroad-theme-dark {
+  background-color: hsl(230, 10%, 20%);
+  background-image: linear-gradient(to right, rgba(150, 150, 150, .05) 1px, transparent 1px),
+                    linear-gradient(to bottom, rgba(150, 150, 150, .05) 1px, transparent 1px);
 }
 
-svg.railroad path {
-stroke-width: 3px;
-stroke: black;
-fill: none;
+.railroad-theme-rust {
+  background-color: hsl(60, 9%, 87%);
+  background-image: linear-gradient(to right, rgba(38, 38, 37, .05) 1px, transparent 1px),
+                    linear-gradient(to bottom, rgba(38, 38, 37, .05) 1px, transparent 1px);
 }
 
-svg.railroad .continuation circle,
-svg.railroad .continuation-start circle,
-svg.railroad .continuation-end circle {
-fill: black;
-stroke: none;
+.railroad-theme-coal {
+  background-color: hsl(200, 7%, 8%);
+  background-image: linear-gradient(to right, rgba(152, 163, 173, .05) 1px, transparent 1px),
+                    linear-gradient(to bottom, rgba(152, 163, 173, .05) 1px, transparent 1px);
 }
 
-svg.railroad .debug {
-stroke-width: 1px;
-stroke: red;
+.railroad-theme-navy {
+  background-color: hsl(226, 23%, 11%);
+  background-image: linear-gradient(to right, rgba(188, 189, 208, .05) 1px, transparent 1px),
+                    linear-gradient(to bottom, rgba(188, 189, 208, .05) 1px, transparent 1px);
 }
 
-svg.railroad text {
-font: 14px monospace;
-text-anchor: middle;
+.railroad-theme-ayu {
+  background-color: hsl(210, 25%, 8%);
+  background-image: linear-gradient(to right, rgba(197, 197, 197, .05) 1px, transparent 1px),
+                    linear-gradient(to bottom, rgba(197, 197, 197, .05) 1px, transparent 1px);
 }
 
-svg.railroad .nonterminal text {
-font-weight: bold;
+.railroad-theme-light,
+.railroad-theme-dark,
+.railroad-theme-rust,
+.railroad-theme-coal,
+.railroad-theme-navy,
+.railroad-theme-ayu {
+  background-size: 15px 15px;
 }
 
-svg.railroad text.comment {
-font: italic 12px monospace;
+/* The render-safe themes paint the SVG canvas instead of the CSS background. */
+.railroad-themed rect.railroad_canvas {
+  stroke-width: 0px;
+  fill: none;
 }
 
-svg.railroad rect,
-svg.railroad .annotation > path.annotation-marker {
-stroke-width: 3px;
-stroke: black;
-fill:hsl(-290, 70%, 90%);
+.railroad-theme-light-safe rect.railroad_canvas {
+  fill: hsl(30, 20%, 95%);
 }
 
-svg.railroad g.labeledbox > rect,
-svg.railroad .annotation > path.annotation-connector {
-stroke-width: 1px;
-stroke: grey;
-stroke-dasharray: 5px;
-fill: rgb(90, 90, 150);
-fill-opacity: .1;
+.railroad-theme-dark-safe rect.railroad_canvas {
+  fill: hsl(230, 10%, 20%);
 }
 
-svg.railroad .annotation > path.annotation-connector {
-fill: none;
+.railroad-themed path {
+  stroke-width: 3px;
+  stroke: black;
+  fill: none;
+}
+
+.railroad-theme-dark path,
+.railroad-theme-dark-safe path {
+  stroke: hsl(200, 10%, 60%);
+}
+
+.railroad-theme-rust path {
+  stroke: #262625;
+}
+
+.railroad-theme-coal path {
+  stroke: #98a3ad;
+}
+
+.railroad-theme-navy path {
+  stroke: #bcbdd0;
+}
+
+.railroad-theme-ayu path {
+  stroke: #c5c5c5;
+}
+
+.railroad-themed .continuation circle,
+.railroad-themed .continuation-start circle,
+.railroad-themed .continuation-end circle {
+  fill: black;
+  stroke: none;
+}
+
+.railroad-theme-dark .continuation circle,
+.railroad-theme-dark .continuation-start circle,
+.railroad-theme-dark .continuation-end circle,
+.railroad-theme-dark-safe .continuation circle,
+.railroad-theme-dark-safe .continuation-start circle,
+.railroad-theme-dark-safe .continuation-end circle {
+  fill: hsl(200, 10%, 60%);
+}
+
+.railroad-theme-rust .continuation circle,
+.railroad-theme-rust .continuation-start circle,
+.railroad-theme-rust .continuation-end circle {
+  fill: #262625;
+}
+
+.railroad-theme-coal .continuation circle,
+.railroad-theme-coal .continuation-start circle,
+.railroad-theme-coal .continuation-end circle {
+  fill: #98a3ad;
+}
+
+.railroad-theme-navy .continuation circle,
+.railroad-theme-navy .continuation-start circle,
+.railroad-theme-navy .continuation-end circle {
+  fill: #bcbdd0;
+}
+
+.railroad-theme-ayu .continuation circle,
+.railroad-theme-ayu .continuation-start circle,
+.railroad-theme-ayu .continuation-end circle {
+  fill: #c5c5c5;
+}
+
+.railroad-themed .debug {
+  stroke-width: 1px;
+  stroke: red;
+}
+
+.railroad-themed text {
+  font: 14px monospace;
+  text-anchor: middle;
+}
+
+.railroad-theme-dark text,
+.railroad-theme-dark-safe text {
+  fill: hsl(230, 30%, 80%);
+}
+
+.railroad-theme-rust text {
+  fill: #262625;
+}
+
+.railroad-theme-coal text {
+  fill: #98a3ad;
+}
+
+.railroad-theme-navy text {
+  fill: #bcbdd0;
+}
+
+.railroad-theme-ayu text {
+  fill: #c5c5c5;
+}
+
+.railroad-themed .nonterminal text {
+  font-weight: bold;
+}
+
+.railroad-themed text.comment {
+  font: italic 12px monospace;
+}
+
+.railroad-themed rect,
+.railroad-themed .annotation > path.annotation-marker {
+  stroke-width: 3px;
+  stroke: black;
+  fill: hsl(-290, 70%, 90%);
+}
+
+.railroad-theme-dark rect,
+.railroad-theme-dark .annotation > path.annotation-marker,
+.railroad-theme-dark-safe rect,
+.railroad-theme-dark-safe .annotation > path.annotation-marker {
+  stroke: hsl(200, 10%, 50%);
+  fill: hsl(230, 20%, 20%);
+}
+
+.railroad-theme-rust rect,
+.railroad-theme-rust .annotation > path.annotation-marker {
+  stroke: #b38f6b;
+  fill: #b3a497;
+}
+
+.railroad-theme-coal rect,
+.railroad-theme-coal .annotation > path.annotation-marker {
+  stroke: #43484d;
+  fill: #1f2124;
+}
+
+.railroad-theme-navy rect,
+.railroad-theme-navy .annotation > path.annotation-marker {
+  stroke: #737480;
+  fill: #282e40;
+}
+
+.railroad-theme-ayu rect,
+.railroad-theme-ayu .annotation > path.annotation-marker {
+  stroke: #5c6773;
+  fill: #191f26;
+}
+
+.railroad-themed g.labeledbox > rect,
+.railroad-themed .annotation > path.annotation-connector {
+  stroke-width: 1px;
+  stroke: grey;
+  stroke-dasharray: 5px;
+  fill: rgb(90, 90, 150);
+  fill-opacity: .1;
+}
+
+.railroad-theme-rust g.labeledbox > rect,
+.railroad-theme-rust .annotation > path.annotation-connector {
+  stroke: #b38f6b;
+  fill: rgb(230, 159, 103);
+}
+
+.railroad-theme-coal g.labeledbox > rect,
+.railroad-theme-coal .annotation > path.annotation-connector {
+  stroke: #43484d;
+  fill: rgb(52, 115, 173);
+}
+
+.railroad-theme-navy g.labeledbox > rect,
+.railroad-theme-navy .annotation > path.annotation-connector {
+  stroke: #737480;
+  fill: rgb(43, 121, 162);
+}
+
+.railroad-theme-ayu g.labeledbox > rect,
+.railroad-theme-ayu .annotation > path.annotation-connector {
+  stroke: #5c6773;
+  fill: rgb(255, 180, 84);
+}
+
+.railroad-themed .annotation > path.annotation-connector {
+  fill: none;
 }
 
 /* Annotation markers use wavy arrows distinct from rail traversal arrows. */
-
-svg.railroad .annotation > path.annotation-direction {
-stroke-width: 2px;
-stroke: black;
-}
-svg.railroad .fragment_ty > .nonterminal > rect {
-fill: red;
-}
-svg.railroad .fragment_ident > .nonterminal > rect {
-fill: orange;
+.railroad-themed .annotation > path.annotation-direction {
+  stroke-width: 2px;
+  stroke: black;
 }
 
-svg.railroad .fragment_path > .nonterminal > rect {
-fill: green;
+.railroad-theme-dark .annotation > path.annotation-direction,
+.railroad-theme-dark-safe .annotation > path.annotation-direction {
+  stroke: hsl(230, 30%, 80%);
 }
 
-svg.railroad .fragment_expr > .nonterminal > rect {
-fill: yellow;
+.railroad-theme-rust .annotation > path.annotation-direction {
+  stroke: #262625;
 }
 
-svg.railroad .fragment_pat > .nonterminal > rect {
-fill: deepskyblue;
+.railroad-theme-coal .annotation > path.annotation-direction {
+  stroke: #98a3ad;
 }
 
-svg.railroad .fragment_pat_param > .nonterminal > rect {
-fill: steelblue;
+.railroad-theme-navy .annotation > path.annotation-direction {
+  stroke: #bcbdd0;
 }
 
-svg.railroad .fragment_stmt > .nonterminal > rect {
-fill: aqua;
+.railroad-theme-ayu .annotation > path.annotation-direction {
+  stroke: #c5c5c5;
+}
+/* The dark palette is the base. The light themes override the fragment fills. */
+
+.railroad-themed .fragment_ty > .nonterminal > rect {
+  fill: hsl(0, 100%, 30%);
 }
 
-svg.railroad .fragment_block > .nonterminal > rect {
-fill: aquamarine;
+.railroad-themed .fragment_ident > .nonterminal > rect {
+  fill: hsl(39, 100%, 30%);
 }
 
-svg.railroad .fragment_item > .nonterminal > rect {
-fill: thistle;
+.railroad-themed .fragment_path > .nonterminal > rect {
+  fill: hsl(120, 100%, 25%);
 }
 
-svg.railroad .fragment_meta > .nonterminal > rect {
-fill: violet;
+.railroad-themed .fragment_expr > .nonterminal > rect {
+  fill: hsl(60, 100%, 25%);
 }
 
-svg.railroad .fragment_tt > .nonterminal > rect {
-fill: turquoise;
+.railroad-themed .fragment_pat > .nonterminal > rect {
+  fill: hsl(195, 100%, 25%);
 }
 
-svg.railroad .fragment_vis > .nonterminal > rect {
-fill: gold;
+.railroad-themed .fragment_pat_param > .nonterminal > rect {
+  fill: hsl(215, 100%, 30%);
 }
 
-svg.railroad .fragment_literal > .nonterminal > rect {
-fill: salmon;
+.railroad-themed .fragment_stmt > .nonterminal > rect {
+  fill: hsl(205, 100%, 25%);
 }
 
-svg.railroad .fragment_lifetime > .nonterminal > rect {
-fill: teal;
+.railroad-themed .fragment_block > .nonterminal > rect {
+  fill: hsl(164, 100%, 25%);
 }
 
-svg.railroad .legend {
-transform: scale(0.85);
-transform-origin: bottom left;
-/*transform-box: fill-box;*/
+.railroad-themed .fragment_item > .nonterminal > rect {
+  fill: hsl(300, 24%, 25%);
 }
 
-svg.railroad .legend > rect {
-stroke: black;
-stroke-width: 0.5px;
-stroke-dasharray: 2px;
-fill: rgba(90, 90, 90, .1)
+.railroad-themed .fragment_meta > .nonterminal > rect {
+  fill: hsl(300, 76%, 30%);
 }
 
-svg.railroad .legend .comment:first-child {
-text-decoration: underline;
+.railroad-themed .fragment_tt > .nonterminal > rect {
+  fill: hsl(174, 72%, 30%);
+}
+
+.railroad-themed .fragment_vis > .nonterminal > rect {
+  fill: hsl(33, 100%, 25%);
+}
+
+.railroad-themed .fragment_literal > .nonterminal > rect {
+  fill: hsl(20, 93%, 30%);
+}
+
+.railroad-themed .fragment_lifetime > .nonterminal > rect {
+  fill: teal;
+}
+
+.railroad-theme-light .fragment_ty > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_ty > .nonterminal > rect,
+.railroad-theme-rust .fragment_ty > .nonterminal > rect {
+  fill: red;
+}
+
+.railroad-theme-light .fragment_ident > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_ident > .nonterminal > rect,
+.railroad-theme-rust .fragment_ident > .nonterminal > rect {
+  fill: orange;
+}
+
+.railroad-theme-light .fragment_path > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_path > .nonterminal > rect,
+.railroad-theme-rust .fragment_path > .nonterminal > rect {
+  fill: green;
+}
+
+.railroad-theme-light .fragment_expr > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_expr > .nonterminal > rect,
+.railroad-theme-rust .fragment_expr > .nonterminal > rect {
+  fill: yellow;
+}
+
+.railroad-theme-light .fragment_pat > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_pat > .nonterminal > rect,
+.railroad-theme-rust .fragment_pat > .nonterminal > rect {
+  fill: deepskyblue;
+}
+
+.railroad-theme-light .fragment_pat_param > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_pat_param > .nonterminal > rect,
+.railroad-theme-rust .fragment_pat_param > .nonterminal > rect {
+  fill: steelblue;
+}
+
+.railroad-theme-light .fragment_stmt > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_stmt > .nonterminal > rect,
+.railroad-theme-rust .fragment_stmt > .nonterminal > rect {
+  fill: aqua;
+}
+
+.railroad-theme-light .fragment_block > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_block > .nonterminal > rect,
+.railroad-theme-rust .fragment_block > .nonterminal > rect {
+  fill: aquamarine;
+}
+
+.railroad-theme-light .fragment_item > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_item > .nonterminal > rect,
+.railroad-theme-rust .fragment_item > .nonterminal > rect {
+  fill: thistle;
+}
+
+.railroad-theme-light .fragment_meta > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_meta > .nonterminal > rect,
+.railroad-theme-rust .fragment_meta > .nonterminal > rect {
+  fill: violet;
+}
+
+.railroad-theme-light .fragment_tt > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_tt > .nonterminal > rect,
+.railroad-theme-rust .fragment_tt > .nonterminal > rect {
+  fill: turquoise;
+}
+
+.railroad-theme-light .fragment_vis > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_vis > .nonterminal > rect,
+.railroad-theme-rust .fragment_vis > .nonterminal > rect {
+  fill: gold;
+}
+
+.railroad-theme-light .fragment_literal > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_literal > .nonterminal > rect,
+.railroad-theme-rust .fragment_literal > .nonterminal > rect {
+  fill: salmon;
+}
+
+/* The legend layout is shared across themes. */
+
+.railroad-themed .legend {
+  transform: scale(0.85);
+  transform-origin: bottom left;
+}
+
+.railroad-themed .legend > rect {
+  stroke: grey;
+  stroke-width: 0.5px;
+  stroke-dasharray: 2px;
+  fill: rgba(90, 90, 90, .1);
+}
+
+.railroad-themed .legend .comment:first-child {
+  text-decoration: underline;
+}
+
+.railroad-theme-light .legend > rect,
+.railroad-theme-light-safe .legend > rect,
+.railroad-theme-rust .legend > rect {
+  stroke: black;
 }
 
 svg.railroad {
@@ -179,22 +473,7 @@ pre.rust {
 	background-color: darkslategray;
 	color: moccasin;
 	padding: 10px;
-}</style></head><body><h1>Examples from various crates, from the coy to the insane</h1><div><div class="examples"><div class="example" id="fragments"><a href="#fragments"><h3>Macro <i>`fragments`</i></h3></a><pre class="rust">macro_rules! fragments { (
-$block:block
-$expr:expr
-$ident:ident
-$item:item
-$lifetime:lifetime
-$literal:literal
-$meta:meta
-$pat:pat
-$pat_param:pat_param
-$path:path
-$stmt:stmt
-$tt:tt
-$ty:ty
-$vis:vis
-) =&gt; { ... }; }</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 992; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 992 562">
+}</style></head><body><h1>Examples from various crates, from the coy to the insane</h1><div><div class="examples"><div class="example" id="fragments"><a href="#fragments"><h3>Macro <i>`fragments`</i></h3></a><pre class="rust">macro_rules! fragments { (&#10;$block:block&#10;$expr:expr&#10;$ident:ident&#10;$item:item&#10;$lifetime:lifetime&#10;$literal:literal&#10;$meta:meta&#10;$pat:pat&#10;$pat_param:pat_param&#10;$path:path&#10;$stmt:stmt&#10;$tt:tt&#10;$ty:ty&#10;$vis:vis&#10;) =&gt; { ... }; }</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 992; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 992 562">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -320,7 +599,7 @@ vis</text>
 <path d=" M 25 21 h 10"/>
 <path d=" M 957 21 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="508" width="406" x="10" y="44"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="65">
@@ -483,7 +762,7 @@ is a lifetime.</text>
 </g>
 </g>
 </svg>
-</div><div style="width: 992; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 992 562">
+</div><div style="width: 992; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 992 562">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -605,7 +884,7 @@ vis</text>
 <path d=" M 25 21 h 10"/>
 <path d=" M 957 21 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="508" width="406" x="10" y="44"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="65">
@@ -768,35 +1047,7 @@ is a lifetime.</text>
 </g>
 </g>
 </svg>
-</div></div><div class="example" id="bitflags"><a href="#bitflags"><h3>Macro <i>`bitflags`</i></h3></a><pre class="rust">macro_rules! bitflags {
-    (
-        $(#[$outer:meta])*
-        pub struct $BitFlags:ident: $T:ty {
-            $(
-                $(#[$inner:ident $($args:tt)*])*
-                const $Flag:ident = $value:expr;
-            )+
-        }
-    ) =&gt; { ... };
-    (
-        $(#[$outer:meta])*
-        struct $BitFlags:ident: $T:ty {
-            $(
-                $(#[$inner:ident $($args:tt)*])*
-                const $Flag:ident = $value:expr;
-            )+
-        }
-    ) =&gt; { ... };
-    (
-        $(#[$outer:meta])*
-        pub ($($vis:tt)+) struct $BitFlags:ident: $T:ty {
-            $(
-                $(#[$inner:ident $($args:tt)*])*
-                const $Flag:ident = $value:expr;
-            )+
-        }
-    ) =&gt; { ... };
-}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 1702; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 1702 707">
+</div></div><div class="example" id="bitflags"><a href="#bitflags"><h3>Macro <i>`bitflags`</i></h3></a><pre class="rust">macro_rules! bitflags {&#10;    (&#10;        $(#[$outer:meta])*&#10;        pub struct $BitFlags:ident: $T:ty {&#10;            $(&#10;                $(#[$inner:ident $($args:tt)*])*&#10;                const $Flag:ident = $value:expr;&#10;            )+&#10;        }&#10;    ) =&gt; { ... };&#10;    (&#10;        $(#[$outer:meta])*&#10;        struct $BitFlags:ident: $T:ty {&#10;            $(&#10;                $(#[$inner:ident $($args:tt)*])*&#10;                const $Flag:ident = $value:expr;&#10;            )+&#10;        }&#10;    ) =&gt; { ... };&#10;    (&#10;        $(#[$outer:meta])*&#10;        pub ($($vis:tt)+) struct $BitFlags:ident: $T:ty {&#10;            $(&#10;                $(#[$inner:ident $($args:tt)*])*&#10;                const $Flag:ident = $value:expr;&#10;            )+&#10;        }&#10;    ) =&gt; { ... };&#10;}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 1702; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 1702 707">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -1453,7 +1704,7 @@ value</text>
 <path d=" M 25 86 h 10"/>
 <path d=" M 1667 86 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="202" width="366" x="10" y="495"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="516">
@@ -1538,7 +1789,7 @@ are token trees.</text>
 </g>
 </g>
 </svg>
-</div><div style="width: 1750; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 1750 385">
+</div><div style="width: 1750; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 1750 385">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -1788,7 +2039,7 @@ value</text>
 <path d=" M 25 86 h 10"/>
 <path d=" M 1715 86 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="202" width="366" x="10" y="173"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="194">
@@ -1873,12 +2124,7 @@ are token trees.</text>
 </g>
 </g>
 </svg>
-</div></div><div class="example" id="lazy&#x5F;static"><a href="#lazy&#x5F;static"><h3>Macro <i>`lazy_static`</i></h3></a><pre class="rust">macro_rules! lazy_static {
-    ($(#[$attr:meta])* static ref $N:ident : $T:ty = $e:expr; $($t:tt)*) =&gt; { ... };
-    ($(#[$attr:meta])* pub static ref $N:ident : $T:ty = $e:expr; $($t:tt)*) =&gt; { ... };
-    ($(#[$attr:meta])* pub ($($vis:tt)+) static ref $N:ident : $T:ty = $e:expr; $($t:tt)*) =&gt; { ... };
-    () =&gt; { ... };
-}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 1096; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 1096 504">
+</div></div><div class="example" id="lazy_static"><a href="#lazy_static"><h3>Macro <i>`lazy_static`</i></h3></a><pre class="rust">macro_rules! lazy_static {&#10;    ($(#[$attr:meta])* static ref $N:ident : $T:ty = $e:expr; $($t:tt)*) =&gt; { ... };&#10;    ($(#[$attr:meta])* pub static ref $N:ident : $T:ty = $e:expr; $($t:tt)*) =&gt; { ... };&#10;    ($(#[$attr:meta])* pub ($($vis:tt)+) static ref $N:ident : $T:ty = $e:expr; $($t:tt)*) =&gt; { ... };&#10;    () =&gt; { ... };&#10;}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 1096; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 1096 504">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -2304,7 +2550,7 @@ t</text>
 <path d=" M 25 51 h 10"/>
 <path d=" M 1061 51 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="202" width="323" x="10" y="292"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="313">
@@ -2375,7 +2621,7 @@ are token trees.</text>
 </g>
 </g>
 </svg>
-</div><div style="width: 1192; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 1192 346">
+</div><div style="width: 1192; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 1192 346">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -2549,7 +2795,7 @@ t</text>
 <path d=" M 25 85 h 10"/>
 <path d=" M 1157 85 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="202" width="323" x="10" y="134"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="155">
@@ -2620,17 +2866,7 @@ are token trees.</text>
 </g>
 </g>
 </svg>
-</div></div><div class="example" id="quickcheck"><a href="#quickcheck"><h3>Macro <i>`quickcheck`</i></h3></a><pre class="rust">macro_rules! quickcheck {
-    (@as_items $($i:item)*) =&gt; { ... };
-    {
-        $(
-            $(#[$m:meta])*
-            fn $fn_name:ident($($arg_name:ident : $arg_ty:ty),*) -&gt; $ret:ty {
-                $($code:tt)*
-            }
-        )*
-    } =&gt; { ... };
-}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 1292; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 1292 440">
+</div></div><div class="example" id="quickcheck"><a href="#quickcheck"><h3>Macro <i>`quickcheck`</i></h3></a><pre class="rust">macro_rules! quickcheck {&#10;    (@as_items $($i:item)*) =&gt; { ... };&#10;    {&#10;        $(&#10;            $(#[$m:meta])*&#10;            fn $fn_name:ident($($arg_name:ident : $arg_ty:ty),*) -&gt; $ret:ty {&#10;                $($code:tt)*&#10;            }&#10;        )*&#10;    } =&gt; { ... };&#10;}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 1292; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 1292 440">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -2855,7 +3091,7 @@ code</text>
 <path d=" M 25 43 h 10"/>
 <path d=" M 1257 43 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="202" width="323" x="10" y="228"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="249">
@@ -2933,7 +3169,7 @@ is a token tree.</text>
 </g>
 </g>
 </svg>
-</div><div style="width: 1292; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 1292 366">
+</div><div style="width: 1292; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 1292 366">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -3125,7 +3361,7 @@ Macro-internal rules omitted</text>
 <path d=" M 25 73 h 10"/>
 <path d=" M 1257 73 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="168" width="323" x="10" y="188"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="209">
@@ -3192,17 +3428,7 @@ is a token tree.</text>
 </g>
 </g>
 </svg>
-</div></div><div class="example" id="handlebars&#x5F;helper"><a href="#handlebars&#x5F;helper"><h3>Macro <i>`handlebars_helper`</i></h3></a><pre class="rust">macro_rules! handlebars_helper {
-    ($struct_name:ident: |$($name:ident: $tpe:tt),*| $body:expr ) =&gt; { ... };
-    (@as_json_value $x:ident, object) =&gt; { ... };
-    (@as_json_value $x:ident, array) =&gt; { ... };
-    (@as_json_value $x:ident, str) =&gt; { ... };
-    (@as_json_value $x:ident, i64) =&gt; { ... };
-    (@as_json_value $x:ident, u64) =&gt; { ... };
-    (@as_json_value $x:ident, f64) =&gt; { ... };
-    (@as_json_value $x:ident, bool) =&gt; { ... };
-    (@as_json_value $x:ident, null) =&gt; { ... };
-}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 986; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 986 428">
+</div></div><div class="example" id="handlebars_helper"><a href="#handlebars_helper"><h3>Macro <i>`handlebars_helper`</i></h3></a><pre class="rust">macro_rules! handlebars_helper {&#10;    ($struct_name:ident: |$($name:ident: $tpe:tt),*| $body:expr ) =&gt; { ... };&#10;    (@as_json_value $x:ident, object) =&gt; { ... };&#10;    (@as_json_value $x:ident, array) =&gt; { ... };&#10;    (@as_json_value $x:ident, str) =&gt; { ... };&#10;    (@as_json_value $x:ident, i64) =&gt; { ... };&#10;    (@as_json_value $x:ident, u64) =&gt; { ... };&#10;    (@as_json_value $x:ident, f64) =&gt; { ... };&#10;    (@as_json_value $x:ident, bool) =&gt; { ... };&#10;    (@as_json_value $x:ident, null) =&gt; { ... };&#10;}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 986; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 986 428">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -3586,7 +3812,7 @@ null</text>
 <path d=" M 25 67 h 10"/>
 <path d=" M 951 67 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="134" width="358" x="10" y="284"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="305">
@@ -3642,7 +3868,7 @@ is a token tree.</text>
 </g>
 </g>
 </svg>
-</div><div style="width: 638; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 638 279">
+</div><div style="width: 638; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 638 279">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -3732,7 +3958,7 @@ Macro-internal rules omitted</text>
 <path d=" M 25 43 h 10"/>
 <path d=" M 603 43 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="134" width="323" x="10" y="135"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="156">
@@ -3781,23 +4007,7 @@ is a token tree.</text>
 </g>
 </g>
 </svg>
-</div></div><div class="example" id="dlopen&#x5F;external&#x5F;library"><a href="#dlopen&#x5F;external&#x5F;library"><h3>Macro <i>`dlopen_external_library`</i></h3></a><pre class="rust">macro_rules! dlopen_external_library {
-    (__struct, $structname: ident,
-        $(statics: $($sname: ident: $stype: ty),+,)|*
-        $(functions: $(fn $fname: ident($($farg: ty),*) -&gt; $fret:ty),+,)|*
-        $(varargs: $(fn $vname: ident($($vargs: ty),+) -&gt; $vret: ty),+,)|*
-    ) =&gt; { ... };
-    (__impl, $structname: ident,
-        $(statics: $($sname: ident: $stype: ty),+,)|*
-        $(functions: $(fn $fname: ident($($farg: ty),*) -&gt; $fret:ty),+,)|*
-        $(varargs: $(fn $vname: ident($($vargs: ty),+) -&gt; $vret: ty),+,)|*
-    ) =&gt; { ... };
-    ($structname: ident,
-        $(statics: $($sname: ident: $stype: ty),+,)|*
-        $(functions: $(fn $fname: ident($($farg: ty),*) -&gt; $fret:ty),+,)|*
-        $(varargs: $(fn $vname: ident($($vargs: ty),+) -&gt; $vret: ty),+,)|*
-    ) =&gt; { ... };
-}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 2296; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 2296 746">
+</div></div><div class="example" id="dlopen_external_library"><a href="#dlopen_external_library"><h3>Macro <i>`dlopen_external_library`</i></h3></a><pre class="rust">macro_rules! dlopen_external_library {&#10;    (__struct, $structname: ident,&#10;        $(statics: $($sname: ident: $stype: ty),+,)|*&#10;        $(functions: $(fn $fname: ident($($farg: ty),*) -&gt; $fret:ty),+,)|*&#10;        $(varargs: $(fn $vname: ident($($vargs: ty),+) -&gt; $vret: ty),+,)|*&#10;    ) =&gt; { ... };&#10;    (__impl, $structname: ident,&#10;        $(statics: $($sname: ident: $stype: ty),+,)|*&#10;        $(functions: $(fn $fname: ident($($farg: ty),*) -&gt; $fret:ty),+,)|*&#10;        $(varargs: $(fn $vname: ident($($vargs: ty),+) -&gt; $vret: ty),+,)|*&#10;    ) =&gt; { ... };&#10;    ($structname: ident,&#10;        $(statics: $($sname: ident: $stype: ty),+,)|*&#10;        $(functions: $(fn $fname: ident($($farg: ty),*) -&gt; $fret:ty),+,)|*&#10;        $(varargs: $(fn $vname: ident($($vargs: ty),+) -&gt; $vret: ty),+,)|*&#10;    ) =&gt; { ... };&#10;}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 2296; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 2296 746">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -4728,7 +4938,7 @@ vret</text>
 <path d=" M 25 78 h 10"/>
 <path d=" M 2261 78 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="100" width="462" x="10" y="636"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="657">
@@ -4808,7 +5018,7 @@ are types.</text>
 </g>
 </g>
 </svg>
-</div><div style="width: 2164; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 2164 362">
+</div><div style="width: 2164; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 2164 362">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -5119,7 +5329,7 @@ Macro-internal rules omitted</text>
 <path d=" M 25 78 h 10"/>
 <path d=" M 2129 78 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="100" width="462" x="10" y="252"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="273">
@@ -5199,26 +5409,7 @@ are types.</text>
 </g>
 </g>
 </svg>
-</div></div><div class="example" id="gfx&#x5F;defines"><a href="#gfx&#x5F;defines"><h3>Macro <i>`gfx_defines`</i></h3></a><pre class="rust">macro_rules! gfx_defines {
-    ($(#[$attr:meta])* vertex $name:ident {
-            $( $(#[$field_attr:meta])* $field:ident : $ty:ty = $e:expr, )+
-    }) =&gt; { ... };
-    ($(#[$attr:meta])* constant $name:ident {
-            $( $(#[$field_attr:meta])* $field:ident : $ty:ty = $e:expr, )+
-    }) =&gt; { ... };
-    (pipeline $name:ident {
-            $( $field:ident : $ty:ty = $e:expr, )+
-    }) =&gt; { ... };
-    ($(#[$attr:meta])* vertex $name:ident {
-            $( $(#[$field_attr:meta])* $field:ident : $ty:ty = $e:expr, )+
-    } $($tail:tt)+) =&gt; { ... };
-    ($(#[$attr:meta])* constant $name:ident {
-            $( $(#[$field_attr:meta])* $field:ident : $ty:ty = $e:expr, )+
-    } $($tail:tt)+) =&gt; { ... };
-    ($keyword:ident $name:ident {
-            $( $field:ident : $ty:ty = $e:expr, )+
-    } $($tail:tt)+) =&gt; { ... };
-}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 2534; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 2534 585">
+</div></div><div class="example" id="gfx_defines"><a href="#gfx_defines"><h3>Macro <i>`gfx_defines`</i></h3></a><pre class="rust">macro_rules! gfx_defines {&#10;    ($(#[$attr:meta])* vertex $name:ident {&#10;            $( $(#[$field_attr:meta])* $field:ident : $ty:ty = $e:expr, )+&#10;    }) =&gt; { ... };&#10;    ($(#[$attr:meta])* constant $name:ident {&#10;            $( $(#[$field_attr:meta])* $field:ident : $ty:ty = $e:expr, )+&#10;    }) =&gt; { ... };&#10;    (pipeline $name:ident {&#10;            $( $field:ident : $ty:ty = $e:expr, )+&#10;    }) =&gt; { ... };&#10;    ($(#[$attr:meta])* vertex $name:ident {&#10;            $( $(#[$field_attr:meta])* $field:ident : $ty:ty = $e:expr, )+&#10;    } $($tail:tt)+) =&gt; { ... };&#10;    ($(#[$attr:meta])* constant $name:ident {&#10;            $( $(#[$field_attr:meta])* $field:ident : $ty:ty = $e:expr, )+&#10;    } $($tail:tt)+) =&gt; { ... };&#10;    ($keyword:ident $name:ident {&#10;            $( $field:ident : $ty:ty = $e:expr, )+&#10;    } $($tail:tt)+) =&gt; { ... };&#10;}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 2534; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 2534 585">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -6158,7 +6349,7 @@ tail</text>
 <path d=" M 25 88 h 10"/>
 <path d=" M 2499 88 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="202" width="358" x="10" y="373"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="394">
@@ -6243,7 +6434,7 @@ is a token tree.</text>
 </g>
 </g>
 </svg>
-</div><div style="width: 1446; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 1446 487">
+</div><div style="width: 1446; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 1446 487">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -6650,7 +6841,7 @@ tail</text>
 <path d=" M 25 34 h 10"/>
 <path d=" M 1411 34 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="202" width="358" x="10" y="275"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="296">
@@ -6735,42 +6926,7 @@ is a token tree.</text>
 </g>
 </g>
 </svg>
-</div></div><div class="example" id="clap&#x5F;app"><a href="#clap&#x5F;app"><h3>Macro <i>`clap_app`</i></h3></a><pre class="rust">macro_rules! clap_app {
-    (@app ($builder:expr)) =&gt; { ... };
-    (@app ($builder:expr) (@arg ($name:expr): $($tail:tt)*) $($tt:tt)*) =&gt; { ... };
-    (@app ($builder:expr) (@arg $name:ident: $($tail:tt)*) $($tt:tt)*) =&gt; { ... };
-    (@app ($builder:expr) (@setting $setting:ident) $($tt:tt)*) =&gt; { ... };
-    (@app ($builder:expr) (@attributes $($attr:tt)*) $($tt:tt)*) =&gt; { ... };
-    (@app ($builder:expr) (@group $name:ident =&gt; $($tail:tt)*) $($tt:tt)*) =&gt; { ... };
-    (@app ($builder:expr) (@group $name:ident !$ident:ident =&gt; $($tail:tt)*) $($tt:tt)*) =&gt; { ... };
-    (@app ($builder:expr) (@group $name:ident +$ident:ident =&gt; $($tail:tt)*) $($tt:tt)*) =&gt; { ... };
-    (@app ($builder:expr) (@subcommand $name:ident =&gt; $($tail:tt)*) $($tt:tt)*) =&gt; { ... };
-    (@app ($builder:expr) ($ident:ident: $($v:expr),*) $($tt:tt)*) =&gt; { ... };
-    (@group ($builder:expr, $group:expr)) =&gt; { ... };
-    (@group ($builder:expr, $group:expr) (@attributes $($attr:tt)*) $($tt:tt)*) =&gt; { ... };
-    (@group ($builder:expr, $group:expr) (@arg $name:ident: $($tail:tt)*) $($tt:tt)*) =&gt; { ... };
-    (@arg ($arg:expr) $modes:tt) =&gt; { ... };
-    (@arg ($arg:expr) $modes:tt --($long:expr) $($tail:tt)*) =&gt; { ... };
-    (@arg ($arg:expr) $modes:tt --$long:ident $($tail:tt)*) =&gt; { ... };
-    (@arg ($arg:expr) $modes:tt -$short:ident $($tail:tt)*) =&gt; { ... };
-    (@arg ($arg:expr) (-) &lt;$var:ident&gt; $($tail:tt)*) =&gt; { ... };
-    (@arg ($arg:expr) (+) &lt;$var:ident&gt; $($tail:tt)*) =&gt; { ... };
-    (@arg ($arg:expr) (-) [$var:ident] $($tail:tt)*) =&gt; { ... };
-    (@arg ($arg:expr) (+) [$var:ident] $($tail:tt)*) =&gt; { ... };
-    (@arg ($arg:expr) $modes:tt ... $($tail:tt)*) =&gt; { ... };
-    (@arg ($arg:expr) $modes:tt #{$n:expr, $m:expr} $($tail:tt)*) =&gt; { ... };
-    (@arg ($arg:expr) $modes:tt * $($tail:tt)*) =&gt; { ... };
-    (@arg ($arg:expr) $modes:tt !$ident:ident $($tail:tt)*) =&gt; { ... };
-    (@arg ($arg:expr) $modes:tt +$ident:ident $($tail:tt)*) =&gt; { ... };
-    (@arg ($arg:expr) $modes:tt {$fn_:expr} $($tail:tt)*) =&gt; { ... };
-    (@as_expr $expr:expr) =&gt; { ... };
-    (@arg ($arg:expr) $modes:tt $desc:tt) =&gt; { ... };
-    (@arg ($arg:expr) $modes:tt $ident:ident[$($target:ident)*] $($tail:tt)*) =&gt; { ... };
-    (@arg ($arg:expr) $modes:tt $ident:ident($($expr:expr)*) $($tail:tt)*) =&gt; { ... };
-    (@subcommand $name:ident =&gt; $($tail:tt)*) =&gt; { ... };
-    (($name:expr) =&gt; $($tail:tt)*) =&gt; { ... };
-    ($name:ident =&gt; $($tail:tt)*) =&gt; { ... };
-}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 2866; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 2866 1183">
+</div></div><div class="example" id="clap_app"><a href="#clap_app"><h3>Macro <i>`clap_app`</i></h3></a><pre class="rust">macro_rules! clap_app {&#10;    (@app ($builder:expr)) =&gt; { ... };&#10;    (@app ($builder:expr) (@arg ($name:expr): $($tail:tt)*) $($tt:tt)*) =&gt; { ... };&#10;    (@app ($builder:expr) (@arg $name:ident: $($tail:tt)*) $($tt:tt)*) =&gt; { ... };&#10;    (@app ($builder:expr) (@setting $setting:ident) $($tt:tt)*) =&gt; { ... };&#10;    (@app ($builder:expr) (@attributes $($attr:tt)*) $($tt:tt)*) =&gt; { ... };&#10;    (@app ($builder:expr) (@group $name:ident =&gt; $($tail:tt)*) $($tt:tt)*) =&gt; { ... };&#10;    (@app ($builder:expr) (@group $name:ident !$ident:ident =&gt; $($tail:tt)*) $($tt:tt)*) =&gt; { ... };&#10;    (@app ($builder:expr) (@group $name:ident +$ident:ident =&gt; $($tail:tt)*) $($tt:tt)*) =&gt; { ... };&#10;    (@app ($builder:expr) (@subcommand $name:ident =&gt; $($tail:tt)*) $($tt:tt)*) =&gt; { ... };&#10;    (@app ($builder:expr) ($ident:ident: $($v:expr),*) $($tt:tt)*) =&gt; { ... };&#10;    (@group ($builder:expr, $group:expr)) =&gt; { ... };&#10;    (@group ($builder:expr, $group:expr) (@attributes $($attr:tt)*) $($tt:tt)*) =&gt; { ... };&#10;    (@group ($builder:expr, $group:expr) (@arg $name:ident: $($tail:tt)*) $($tt:tt)*) =&gt; { ... };&#10;    (@arg ($arg:expr) $modes:tt) =&gt; { ... };&#10;    (@arg ($arg:expr) $modes:tt --($long:expr) $($tail:tt)*) =&gt; { ... };&#10;    (@arg ($arg:expr) $modes:tt --$long:ident $($tail:tt)*) =&gt; { ... };&#10;    (@arg ($arg:expr) $modes:tt -$short:ident $($tail:tt)*) =&gt; { ... };&#10;    (@arg ($arg:expr) (-) &lt;$var:ident&gt; $($tail:tt)*) =&gt; { ... };&#10;    (@arg ($arg:expr) (+) &lt;$var:ident&gt; $($tail:tt)*) =&gt; { ... };&#10;    (@arg ($arg:expr) (-) [$var:ident] $($tail:tt)*) =&gt; { ... };&#10;    (@arg ($arg:expr) (+) [$var:ident] $($tail:tt)*) =&gt; { ... };&#10;    (@arg ($arg:expr) $modes:tt ... $($tail:tt)*) =&gt; { ... };&#10;    (@arg ($arg:expr) $modes:tt #{$n:expr, $m:expr} $($tail:tt)*) =&gt; { ... };&#10;    (@arg ($arg:expr) $modes:tt * $($tail:tt)*) =&gt; { ... };&#10;    (@arg ($arg:expr) $modes:tt !$ident:ident $($tail:tt)*) =&gt; { ... };&#10;    (@arg ($arg:expr) $modes:tt +$ident:ident $($tail:tt)*) =&gt; { ... };&#10;    (@arg ($arg:expr) $modes:tt {$fn_:expr} $($tail:tt)*) =&gt; { ... };&#10;    (@as_expr $expr:expr) =&gt; { ... };&#10;    (@arg ($arg:expr) $modes:tt $desc:tt) =&gt; { ... };&#10;    (@arg ($arg:expr) $modes:tt $ident:ident[$($target:ident)*] $($tail:tt)*) =&gt; { ... };&#10;    (@arg ($arg:expr) $modes:tt $ident:ident($($expr:expr)*) $($tail:tt)*) =&gt; { ... };&#10;    (@subcommand $name:ident =&gt; $($tail:tt)*) =&gt; { ... };&#10;    (($name:expr) =&gt; $($tail:tt)*) =&gt; { ... };&#10;    ($name:ident =&gt; $($tail:tt)*) =&gt; { ... };&#10;}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 2866; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 2866 1183">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -10098,7 +10254,7 @@ tail</text>
 <path d=" M 25 53 h 10"/>
 <path d=" M 2831 53 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="134" width="718" x="10" y="1039"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="1060">
@@ -10273,7 +10429,7 @@ are token trees.</text>
 </g>
 </g>
 </svg>
-</div><div style="width: 500; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 500 281">
+</div><div style="width: 500; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 500 281">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -10360,7 +10516,7 @@ tail</text>
 <path d=" M 25 20 h 10"/>
 <path d=" M 465 20 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="134" width="323" x="10" y="137"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="158">
@@ -10402,14 +10558,7 @@ is a token tree.</text>
 </g>
 </g>
 </svg>
-</div></div><div class="example" id="convert&#x5F;args"><a href="#convert&#x5F;args"><h3>Macro <i>`convert_args`</i></h3></a><pre class="rust">macro_rules! convert_args {
-    (keys=$kf:expr, $macro_name:ident !($($k:expr),* $(,)*)) =&gt; { ... };
-    (keys=$kf:expr, values=$vf:expr, $macro_name:ident !($($k:expr),* $(,)*)) =&gt; { ... };
-    (keys=$kf:expr, values=$vf:expr, $macro_name:ident !( $($k:expr =&gt; $v:expr),* $(,)*)) =&gt; { ... };
-    (keys=$kf:expr, $macro_name:ident !($($rest:tt)*)) =&gt; { ... };
-    (values=$vf:expr, $macro_name:ident !($($rest:tt)*)) =&gt; { ... };
-    ($macro_name:ident ! $($rest:tt)*) =&gt; { ... };
-}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 1678; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 1678 525">
+</div></div><div class="example" id="convert_args"><a href="#convert_args"><h3>Macro <i>`convert_args`</i></h3></a><pre class="rust">macro_rules! convert_args {&#10;    (keys=$kf:expr, $macro_name:ident !($($k:expr),* $(,)*)) =&gt; { ... };&#10;    (keys=$kf:expr, values=$vf:expr, $macro_name:ident !($($k:expr),* $(,)*)) =&gt; { ... };&#10;    (keys=$kf:expr, values=$vf:expr, $macro_name:ident !( $($k:expr =&gt; $v:expr),* $(,)*)) =&gt; { ... };&#10;    (keys=$kf:expr, $macro_name:ident !($($rest:tt)*)) =&gt; { ... };&#10;    (values=$vf:expr, $macro_name:ident !($($rest:tt)*)) =&gt; { ... };&#10;    ($macro_name:ident ! $($rest:tt)*) =&gt; { ... };&#10;}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 1678; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 1678 525">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -10997,7 +11146,7 @@ rest</text>
 <path d=" M 25 75 h 10"/>
 <path d=" M 1643 75 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="134" width="323" x="10" y="381"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="402">
@@ -11060,7 +11209,7 @@ is a token tree.</text>
 </g>
 </g>
 </svg>
-</div><div style="width: 1152; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 1152 725">
+</div><div style="width: 1152; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 1152 725">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -11510,7 +11659,7 @@ rest</text>
 <path d=" M 25 51 h 10"/>
 <path d=" M 1117 51 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="134" width="323" x="10" y="581"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="602">
@@ -11573,19 +11722,7 @@ is a token tree.</text>
 </g>
 </g>
 </svg>
-</div></div><div class="example" id="cfg&#x5F;if"><a href="#cfg&#x5F;if"><h3>Macro <i>`cfg_if`</i></h3></a><pre class="rust">macro_rules! cfg_if {
-    ($(
-        if #[cfg($($meta:meta),*)] { $($it:item)* }
-    ) else * else {
-        $($it2:item)*
-    }) =&gt; { ... };
-    (
-        if #[cfg($($i_met:meta),*)] { $($i_it:item)* }
-        $(
-            else if #[cfg($($e_met:meta),*)] { $($e_it:item)* }
-        )*
-    ) =&gt; { ... };
-}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 1672; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 1672 464">
+</div></div><div class="example" id="cfg_if"><a href="#cfg_if"><h3>Macro <i>`cfg_if`</i></h3></a><pre class="rust">macro_rules! cfg_if {&#10;    ($(&#10;        if #[cfg($($meta:meta),*)] { $($it:item)* }&#10;    ) else * else {&#10;        $($it2:item)*&#10;    }) =&gt; { ... };&#10;    (&#10;        if #[cfg($($i_met:meta),*)] { $($i_it:item)* }&#10;        $(&#10;            else if #[cfg($($e_met:meta),*)] { $($e_it:item)* }&#10;        )*&#10;    ) =&gt; { ... };&#10;}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 1672; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 1672 464">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -12029,7 +12166,7 @@ e_it</text>
 <path d=" M 25 81 h 10"/>
 <path d=" M 1637 81 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="100" width="335" x="10" y="354"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="375">
@@ -12095,7 +12232,7 @@ are meta-items.</text>
 </g>
 </g>
 </svg>
-</div><div style="width: 1672; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 1672 464">
+</div><div style="width: 1672; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 1672 464">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -12525,7 +12662,7 @@ e_it</text>
 <path d=" M 25 81 h 10"/>
 <path d=" M 1637 81 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="100" width="335" x="10" y="354"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="375">
@@ -12591,111 +12728,7 @@ are meta-items.</text>
 </g>
 </g>
 </svg>
-</div></div><div class="example" id="enum&#x5F;from&#x5F;primitive"><a href="#enum&#x5F;from&#x5F;primitive"><h3>Macro <i>`enum_from_primitive`</i></h3></a><pre class="rust">macro_rules! enum_from_primitive {
-    (
-        $( #[$enum_attr:meta] )*
-        enum $name:ident {
-            $( $( #[$variant_attr:meta] )* $variant:ident ),+ $( = $discriminator:expr, $( $( #[$variant_two_attr:meta] )* $variant_two:ident ),+ )*
-        }
-    ) =&gt; {
-        $( #[$enum_attr] )*
-        enum $name {
-            $( $( #[$variant_attr] )* $variant ),+ $( = $discriminator, $( $( #[$variant_two_attr] )* $variant_two ),+ )*
-        }
-        enum_from_primitive_impl! { $name, $( $variant )+ $( $( $variant_two )+ )* }
-    };
-
-    (
-        $( #[$enum_attr:meta] )*
-        enum $name:ident {
-            $( $( $( #[$variant_attr:meta] )* $variant:ident ),+ = $discriminator:expr ),*
-        }
-    ) =&gt; {
-        $( #[$enum_attr] )*
-        enum $name {
-            $( $( $( #[$variant_attr] )* $variant ),+ = $discriminator ),*
-        }
-        enum_from_primitive_impl! { $name, $( $( $variant )+ )* }
-    };
-
-    (
-        $( #[$enum_attr:meta] )*
-        enum $name:ident {
-            $( $( #[$variant_attr:meta] )* $variant:ident ),+ $( = $discriminator:expr, $( $( #[$variant_two_attr:meta] )* $variant_two:ident ),+ )*,
-        }
-    ) =&gt; {
-        $( #[$enum_attr] )*
-        enum $name {
-            $( $( #[$variant_attr] )* $variant ),+ $( = $discriminator, $( $( #[$variant_two_attr] )* $variant_two ),+ )*,
-        }
-        enum_from_primitive_impl! { $name, $( $variant )+ $( $( $variant_two )+ )* }
-    };
-
-    (
-        $( #[$enum_attr:meta] )*
-        enum $name:ident {
-            $( $( $( #[$variant_attr:meta] )* $variant:ident ),+ = $discriminator:expr ),+,
-        }
-    ) =&gt; {
-        $( #[$enum_attr] )*
-        enum $name {
-            $( $( $( #[$variant_attr] )* $variant ),+ = $discriminator ),+,
-        }
-        enum_from_primitive_impl! { $name, $( $( $variant )+ )+ }
-    };
-
-    (
-        $( #[$enum_attr:meta] )*
-        pub enum $name:ident {
-            $( $( #[$variant_attr:meta] )* $variant:ident ),+ $( = $discriminator:expr, $( $( #[$variant_two_attr:meta] )* $variant_two:ident ),+ )*
-        }
-    ) =&gt; {
-        $( #[$enum_attr] )*
-        pub enum $name {
-            $( $( #[$variant_attr] )* $variant ),+ $( = $discriminator, $( $( #[$variant_two_attr] )* $variant_two ),+ )*
-        }
-        enum_from_primitive_impl! { $name, $( $variant )+ $( $( $variant_two )+ )* }
-    };
-
-    (
-        $( #[$enum_attr:meta] )*
-        pub enum $name:ident {
-            $( $( $( #[$variant_attr:meta] )* $variant:ident ),+ = $discriminator:expr ),*
-        }
-    ) =&gt; {
-        $( #[$enum_attr] )*
-        pub enum $name {
-            $( $( $( #[$variant_attr] )* $variant ),+ = $discriminator ),*
-        }
-        enum_from_primitive_impl! { $name, $( $( $variant )+ )* }
-    };
-
-    (
-        $( #[$enum_attr:meta] )*
-        pub enum $name:ident {
-            $( $( #[$variant_attr:meta] )* $variant:ident ),+ $( = $discriminator:expr, $( $( #[$variant_two_attr:meta] )* $variant_two:ident ),+ )*,
-        }
-    ) =&gt; {
-        $( #[$enum_attr] )*
-        pub enum $name {
-            $( $( #[$variant_attr] )* $variant ),+ $( = $discriminator, $( $( #[$variant_two_attr] )* $variant_two ),+ )*,
-        }
-        enum_from_primitive_impl! { $name, $( $variant )+ $( $( $variant_two )+ )* }
-    };
-
-    (
-        $( #[$enum_attr:meta] )*
-        pub enum $name:ident {
-            $( $( $( #[$variant_attr:meta] )* $variant:ident ),+ = $discriminator:expr ),+,
-        }
-    ) =&gt; {
-        $( #[$enum_attr] )*
-        pub enum $name {
-            $( $( $( #[$variant_attr] )* $variant ),+ = $discriminator ),+,
-        }
-        enum_from_primitive_impl! { $name, $( $( $variant )+ )+ }
-    };
-}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 3880; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 3880 951">
+</div></div><div class="example" id="enum_from_primitive"><a href="#enum_from_primitive"><h3>Macro <i>`enum_from_primitive`</i></h3></a><pre class="rust">macro_rules! enum_from_primitive {&#10;    (&#10;        $( #[$enum_attr:meta] )*&#10;        enum $name:ident {&#10;            $( $( #[$variant_attr:meta] )* $variant:ident ),+ $( = $discriminator:expr, $( $( #[$variant_two_attr:meta] )* $variant_two:ident ),+ )*&#10;        }&#10;    ) =&gt; {&#10;        $( #[$enum_attr] )*&#10;        enum $name {&#10;            $( $( #[$variant_attr] )* $variant ),+ $( = $discriminator, $( $( #[$variant_two_attr] )* $variant_two ),+ )*&#10;        }&#10;        enum_from_primitive_impl! { $name, $( $variant )+ $( $( $variant_two )+ )* }&#10;    };&#10;&#10;    (&#10;        $( #[$enum_attr:meta] )*&#10;        enum $name:ident {&#10;            $( $( $( #[$variant_attr:meta] )* $variant:ident ),+ = $discriminator:expr ),*&#10;        }&#10;    ) =&gt; {&#10;        $( #[$enum_attr] )*&#10;        enum $name {&#10;            $( $( $( #[$variant_attr] )* $variant ),+ = $discriminator ),*&#10;        }&#10;        enum_from_primitive_impl! { $name, $( $( $variant )+ )* }&#10;    };&#10;&#10;    (&#10;        $( #[$enum_attr:meta] )*&#10;        enum $name:ident {&#10;            $( $( #[$variant_attr:meta] )* $variant:ident ),+ $( = $discriminator:expr, $( $( #[$variant_two_attr:meta] )* $variant_two:ident ),+ )*,&#10;        }&#10;    ) =&gt; {&#10;        $( #[$enum_attr] )*&#10;        enum $name {&#10;            $( $( #[$variant_attr] )* $variant ),+ $( = $discriminator, $( $( #[$variant_two_attr] )* $variant_two ),+ )*,&#10;        }&#10;        enum_from_primitive_impl! { $name, $( $variant )+ $( $( $variant_two )+ )* }&#10;    };&#10;&#10;    (&#10;        $( #[$enum_attr:meta] )*&#10;        enum $name:ident {&#10;            $( $( $( #[$variant_attr:meta] )* $variant:ident ),+ = $discriminator:expr ),+,&#10;        }&#10;    ) =&gt; {&#10;        $( #[$enum_attr] )*&#10;        enum $name {&#10;            $( $( $( #[$variant_attr] )* $variant ),+ = $discriminator ),+,&#10;        }&#10;        enum_from_primitive_impl! { $name, $( $( $variant )+ )+ }&#10;    };&#10;&#10;    (&#10;        $( #[$enum_attr:meta] )*&#10;        pub enum $name:ident {&#10;            $( $( #[$variant_attr:meta] )* $variant:ident ),+ $( = $discriminator:expr, $( $( #[$variant_two_attr:meta] )* $variant_two:ident ),+ )*&#10;        }&#10;    ) =&gt; {&#10;        $( #[$enum_attr] )*&#10;        pub enum $name {&#10;            $( $( #[$variant_attr] )* $variant ),+ $( = $discriminator, $( $( #[$variant_two_attr] )* $variant_two ),+ )*&#10;        }&#10;        enum_from_primitive_impl! { $name, $( $variant )+ $( $( $variant_two )+ )* }&#10;    };&#10;&#10;    (&#10;        $( #[$enum_attr:meta] )*&#10;        pub enum $name:ident {&#10;            $( $( $( #[$variant_attr:meta] )* $variant:ident ),+ = $discriminator:expr ),*&#10;        }&#10;    ) =&gt; {&#10;        $( #[$enum_attr] )*&#10;        pub enum $name {&#10;            $( $( $( #[$variant_attr] )* $variant ),+ = $discriminator ),*&#10;        }&#10;        enum_from_primitive_impl! { $name, $( $( $variant )+ )* }&#10;    };&#10;&#10;    (&#10;        $( #[$enum_attr:meta] )*&#10;        pub enum $name:ident {&#10;            $( $( #[$variant_attr:meta] )* $variant:ident ),+ $( = $discriminator:expr, $( $( #[$variant_two_attr:meta] )* $variant_two:ident ),+ )*,&#10;        }&#10;    ) =&gt; {&#10;        $( #[$enum_attr] )*&#10;        pub enum $name {&#10;            $( $( #[$variant_attr] )* $variant ),+ $( = $discriminator, $( $( #[$variant_two_attr] )* $variant_two ),+ )*,&#10;        }&#10;        enum_from_primitive_impl! { $name, $( $variant )+ $( $( $variant_two )+ )* }&#10;    };&#10;&#10;    (&#10;        $( #[$enum_attr:meta] )*&#10;        pub enum $name:ident {&#10;            $( $( $( #[$variant_attr:meta] )* $variant:ident ),+ = $discriminator:expr ),+,&#10;        }&#10;    ) =&gt; {&#10;        $( #[$enum_attr] )*&#10;        pub enum $name {&#10;            $( $( $( #[$variant_attr] )* $variant ),+ = $discriminator ),+,&#10;        }&#10;        enum_from_primitive_impl! { $name, $( $( $variant )+ )+ }&#10;    };&#10;}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 3880; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 3880 951">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -14386,7 +14419,7 @@ discriminator</text>
 <path d=" M 25 110 h 10"/>
 <path d=" M 3845 110 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="134" width="519" x="10" y="807"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="828">
@@ -14456,7 +14489,7 @@ are meta-items.</text>
 </g>
 </g>
 </svg>
-</div><div style="width: 2050; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 2050 903">
+</div><div style="width: 2050; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 2050 903">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -15122,7 +15155,7 @@ discriminator</text>
 <path d=" M 25 86 h 10"/>
 <path d=" M 2015 86 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="134" width="519" x="10" y="759"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="780">
@@ -15192,266 +15225,7 @@ are meta-items.</text>
 </g>
 </g>
 </svg>
-</div></div><div class="example" id="quick&#x5F;error"><a href="#quick&#x5F;error"><h3>Macro <i>`quick_error`</i></h3></a><pre class="rust">macro_rules! quick_error {
-    (   $(#[$meta:meta])*
-        pub enum $name:ident { $($chunks:tt)* }
-    ) =&gt; { ... };
-    (   $(#[$meta:meta])*
-        enum $name:ident { $($chunks:tt)* }
-    ) =&gt; { ... };
-    (   $(#[$meta:meta])*
-        pub enum $name:ident wraps $enum_name:ident { $($chunks:tt)* }
-    ) =&gt; { ... };
-    (   $(#[$meta:meta])*
-        pub enum $name:ident wraps pub $enum_name:ident { $($chunks:tt)* }
-    ) =&gt; { ... };
-    (   $(#[$meta:meta])*
-        enum $name:ident wraps $enum_name:ident { $($chunks:tt)* }
-    ) =&gt; { ... };
-    (   $(#[$meta:meta])*
-        enum $name:ident wraps pub $enum_name:ident { $($chunks:tt)* }
-    ) =&gt; { ... };
-    (
-        WRAPPER $internal:ident [ $($strdef:tt)* ] $strname:ident
-        $(#[$meta:meta])*
-    ) =&gt; { ... };
-    (SORT [enum $name:ident $( #[$meta:meta] )*]
-        items [$($( #[$imeta:meta] )*
-                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]
-                                {$( $ifuncs:tt )*} )* ]
-        buf [ ]
-        queue [ ]
-    ) =&gt; { ... };
-    (SORT [pub enum $name:ident $( #[$meta:meta] )*]
-        items [$($( #[$imeta:meta] )*
-                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]
-                                {$( $ifuncs:tt )*} )* ]
-        buf [ ]
-        queue [ ]
-    ) =&gt; { ... };
-    (SORT [$( $def:tt )*]
-        items [$($( #[$imeta:meta] )*
-                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]
-                                {$( $ifuncs:tt )*} )* ]
-        buf [$( #[$bmeta:meta] )*]
-        queue [ #[$qmeta:meta] $( $tail:tt )*]
-    ) =&gt; { ... };
-    (SORT [$( $def:tt )*]
-        items [$($( #[$imeta:meta] )*
-                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]
-                                {$( $ifuncs:tt )*} )* ]
-        buf [$( #[$bmeta:meta] )*]
-        queue [ $qitem:ident $( $tail:tt )*]
-    ) =&gt; { ... };
-    (SORT [$( $def:tt )*]
-        items [$($( #[$imeta:meta] )*
-                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]
-                                {$( $ifuncs:tt )*} )* ]
-        buf [$( #[$bmeta:meta] )*
-            =&gt; $bitem:ident: $bmode:tt [$( $bvar:ident: $btyp:ty ),*] ]
-        queue [ #[$qmeta:meta] $( $tail:tt )*]
-    ) =&gt; { ... };
-    (SORT [$( $def:tt )*]
-        items [$($( #[$imeta:meta] )*
-                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]
-                                {$( $ifuncs:tt )*} )* ]
-        buf [$( #[$bmeta:meta] )* =&gt; $bitem:ident: UNIT [ ] ]
-        queue [($( $qvar:ident: $qtyp:ty ),+) $( $tail:tt )*]
-    ) =&gt; { ... };
-    (SORT [$( $def:tt )*]
-        items [$($( #[$imeta:meta] )*
-                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]
-                                {$( $ifuncs:tt )*} )* ]
-        buf [$( #[$bmeta:meta] )* =&gt; $bitem:ident: UNIT [ ] ]
-        queue [{ $( $qvar:ident: $qtyp:ty ),+} $( $tail:tt )*]
-    ) =&gt; { ... };
-    (SORT [$( $def:tt )*]
-        items [$($( #[$imeta:meta] )*
-                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]
-                                {$( $ifuncs:tt )*} )* ]
-        buf [$( #[$bmeta:meta] )* =&gt; $bitem:ident: UNIT [ ] ]
-        queue [{$( $qvar:ident: $qtyp:ty ),+ ,} $( $tail:tt )*]
-    ) =&gt; { ... };
-    (SORT [$( $def:tt )*]
-        items [$($( #[$imeta:meta] )*
-                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]
-                                {$( $ifuncs:tt )*} )* ]
-        buf [$( #[$bmeta:meta] )*
-                 =&gt; $bitem:ident: $bmode:tt [$( $bvar:ident: $btyp:ty ),*] ]
-        queue [ {$( $qfuncs:tt )*} $( $tail:tt )*]
-    ) =&gt; { ... };
-    (SORT [$( $def:tt )*]
-        items [$($( #[$imeta:meta] )*
-                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]
-                                {$( $ifuncs:tt )*} )* ]
-        buf [$( #[$bmeta:meta] )*
-                 =&gt; $bitem:ident: $bmode:tt [$( $bvar:ident: $btyp:ty ),*] ]
-        queue [ $qitem:ident $( $tail:tt )*]
-    ) =&gt; { ... };
-    (SORT [$( $def:tt )*]
-        items [$($( #[$imeta:meta] )*
-                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]
-                                {$( $ifuncs:tt )*} )* ]
-        buf [$( #[$bmeta:meta] )*
-            =&gt; $bitem:ident: $bmode:tt [$( $bvar:ident: $btyp:ty ),*] ]
-        queue [ ]
-    ) =&gt; { ... };
-    (ENUM_DEFINITION [pub enum $name:ident $( #[$meta:meta] )*]
-        body [$($( #[$imeta:meta] )*
-            =&gt; $iitem:ident ($(($( $ttyp:ty ),+))*) {$({$( $svar:ident: $styp:ty ),*})*} )* ]
-        queue [ ]
-    ) =&gt; { ... };
-    (ENUM_DEFINITION [enum $name:ident $( #[$meta:meta] )*]
-        body [$($( #[$imeta:meta] )*
-            =&gt; $iitem:ident ($(($( $ttyp:ty ),+))*) {$({$( $svar:ident: $styp:ty ),*})*} )* ]
-        queue [ ]
-    ) =&gt; { ... };
-    (ENUM_DEFINITION [$( $def:tt )*]
-        body [$($( #[$imeta:meta] )*
-            =&gt; $iitem:ident ($(($( $ttyp:ty ),+))*) {$({$( $svar:ident: $styp:ty ),*})*} )* ]
-        queue [$( #[$qmeta:meta] )*
-            =&gt; $qitem:ident: UNIT [ ] $( $queue:tt )*]
-    ) =&gt; { ... };
-    (ENUM_DEFINITION [$( $def:tt )*]
-        body [$($( #[$imeta:meta] )*
-            =&gt; $iitem:ident ($(($( $ttyp:ty ),+))*) {$({$( $svar:ident: $styp:ty ),*})*} )* ]
-        queue [$( #[$qmeta:meta] )*
-            =&gt; $qitem:ident: TUPLE [$( $qvar:ident: $qtyp:ty ),+] $( $queue:tt )*]
-    ) =&gt; { ... };
-    (ENUM_DEFINITION [$( $def:tt )*]
-        body [$($( #[$imeta:meta] )*
-            =&gt; $iitem:ident ($(($( $ttyp:ty ),+))*) {$({$( $svar:ident: $styp:ty ),*})*} )* ]
-        queue [$( #[$qmeta:meta] )*
-            =&gt; $qitem:ident: STRUCT [$( $qvar:ident: $qtyp:ty ),*] $( $queue:tt )*]
-    ) =&gt; { ... };
-    (IMPLEMENTATIONS
-        $name:ident {$(
-            $item:ident: $imode:tt [$(#[$imeta:meta])*] [$( $var:ident: $typ:ty ),*] {$( $funcs:tt )*}
-        )*}
-    ) =&gt; { ... };
-    (FIND_DISPLAY_IMPL $name:ident $item:ident: $imode:tt
-        { display($self_:tt) -&gt; ($( $exprs:tt )*) $( $tail:tt )*}
-    ) =&gt; { ... };
-    (FIND_DISPLAY_IMPL $name:ident $item:ident: $imode:tt
-        { display($pattern:expr) $( $tail:tt )*}
-    ) =&gt; { ... };
-    (FIND_DISPLAY_IMPL $name:ident $item:ident: $imode:tt
-        { display($pattern:expr, $( $exprs:tt )*) $( $tail:tt )*}
-    ) =&gt; { ... };
-    (FIND_DISPLAY_IMPL $name:ident $item:ident: $imode:tt
-        { $t:tt $( $tail:tt )*}
-    ) =&gt; { ... };
-    (FIND_DISPLAY_IMPL $name:ident $item:ident: $imode:tt
-        { }
-    ) =&gt; { ... };
-    (FIND_DESCRIPTION_IMPL $item:ident: $imode:tt $me:ident $fmt:ident
-        [$( $var:ident ),*]
-        { description($expr:expr) $( $tail:tt )*}
-    ) =&gt; { ... };
-    (FIND_DESCRIPTION_IMPL $item:ident: $imode:tt $me:ident $fmt:ident
-        [$( $var:ident ),*]
-        { $t:tt $( $tail:tt )*}
-    ) =&gt; { ... };
-    (FIND_DESCRIPTION_IMPL $item:ident: $imode:tt $me:ident $fmt:ident
-        [$( $var:ident ),*]
-        { }
-    ) =&gt; { ... };
-    (FIND_CAUSE_IMPL $item:ident: $imode:tt
-        [$( $var:ident ),*]
-        { cause($expr:expr) $( $tail:tt )*}
-    ) =&gt; { ... };
-    (FIND_CAUSE_IMPL $item:ident: $imode:tt
-        [$( $var:ident ),*]
-        { $t:tt $( $tail:tt )*}
-    ) =&gt; { ... };
-    (FIND_CAUSE_IMPL $item:ident: $imode:tt
-        [$( $var:ident ),*]
-        { }
-    ) =&gt; { ... };
-    (FIND_FROM_IMPL $name:ident $item:ident: $imode:tt
-        [$( $var:ident: $typ:ty ),*]
-        { from() $( $tail:tt )*}
-    ) =&gt; { ... };
-    (FIND_FROM_IMPL $name:ident $item:ident: UNIT
-        [ ]
-        { from($ftyp:ty) $( $tail:tt )*}
-    ) =&gt; { ... };
-    (FIND_FROM_IMPL $name:ident $item:ident: TUPLE
-        [$( $var:ident: $typ:ty ),*]
-        { from($fvar:ident: $ftyp:ty) -&gt; ($( $texpr:expr ),*) $( $tail:tt )*}
-    ) =&gt; { ... };
-    (FIND_FROM_IMPL $name:ident $item:ident: STRUCT
-        [$( $var:ident: $typ:ty ),*]
-        { from($fvar:ident: $ftyp:ty) -&gt; {$( $tvar:ident: $texpr:expr ),*} $( $tail:tt )*}
-    ) =&gt; { ... };
-    (FIND_FROM_IMPL $name:ident $item:ident: $imode:tt
-        [$( $var:ident: $typ:ty ),*]
-        { $t:tt $( $tail:tt )*}
-    ) =&gt; { ... };
-    (FIND_FROM_IMPL $name:ident $item:ident: $imode:tt
-        [$( $var:ident: $typ:ty ),*]
-        { }
-    ) =&gt; { ... };
-    (FIND_CONTEXT_IMPL $name:ident $item:ident: TUPLE
-        [$( $var:ident: $typ:ty ),*]
-        { context($cvar:ident: AsRef&lt;$ctyp:ty&gt;, $fvar:ident: $ftyp:ty)
-            -&gt; ($( $texpr:expr ),*) $( $tail:tt )* }
-    ) =&gt; { ... };
-    (FIND_CONTEXT_IMPL $name:ident $item:ident: TUPLE
-        [$( $var:ident: $typ:ty ),*]
-        { context($cvar:ident: $ctyp:ty, $fvar:ident: $ftyp:ty)
-            -&gt; ($( $texpr:expr ),*) $( $tail:tt )* }
-    ) =&gt; { ... };
-    (FIND_CONTEXT_IMPL $name:ident $item:ident: STRUCT
-        [$( $var:ident: $typ:ty ),*]
-        { context($cvar:ident: AsRef&lt;$ctyp:ty&gt;, $fvar:ident: $ftyp:ty)
-            -&gt; {$( $tvar:ident: $texpr:expr ),*} $( $tail:tt )* }
-    ) =&gt; { ... };
-    (FIND_CONTEXT_IMPL $name:ident $item:ident: STRUCT
-        [$( $var:ident: $typ:ty ),*]
-        { context($cvar:ident: $ctyp:ty, $fvar:ident: $ftyp:ty)
-            -&gt; {$( $tvar:ident: $texpr:expr ),*} $( $tail:tt )* }
-    ) =&gt; { ... };
-    (FIND_CONTEXT_IMPL $name:ident $item:ident: $imode:tt
-        [$( $var:ident: $typ:ty ),*]
-        { $t:tt $( $tail:tt )*}
-    ) =&gt; { ... };
-    (FIND_CONTEXT_IMPL $name:ident $item:ident: $imode:tt
-        [$( $var:ident: $typ:ty ),*]
-        { }
-    ) =&gt; { ... };
-    (ITEM_BODY $(#[$imeta:meta])* $item:ident: UNIT
-    ) =&gt; { ... };
-    (ITEM_BODY $(#[$imeta:meta])* $item:ident: TUPLE
-        [$( $typ:ty ),*]
-    ) =&gt; { ... };
-    (ITEM_BODY $(#[$imeta:meta])* $item:ident: STRUCT
-        [$( $var:ident: $typ:ty ),*]
-    ) =&gt; { ... };
-    (ITEM_PATTERN $name:ident $item:ident: UNIT []
-    ) =&gt; { ... };
-    (ITEM_PATTERN $name:ident $item:ident: TUPLE
-        [$( ref $var:ident ),*]
-    ) =&gt; { ... };
-    (ITEM_PATTERN $name:ident $item:ident: STRUCT
-        [$( ref $var:ident ),*]
-    ) =&gt; { ... };
-    (ERROR_CHECK $imode:tt display($self_:tt) -&gt; ($( $exprs:tt )*) $( $tail:tt )*) =&gt; { ... };
-    (ERROR_CHECK $imode:tt display($pattern: expr) $( $tail:tt )*) =&gt; { ... };
-    (ERROR_CHECK $imode:tt display($pattern: expr, $( $exprs:tt )*) $( $tail:tt )*) =&gt; { ... };
-    (ERROR_CHECK $imode:tt description($expr:expr) $( $tail:tt )*) =&gt; { ... };
-    (ERROR_CHECK $imode:tt cause($expr:expr) $($tail:tt)*) =&gt; { ... };
-    (ERROR_CHECK $imode:tt from() $($tail:tt)*) =&gt; { ... };
-    (ERROR_CHECK $imode:tt from($ftyp:ty) $($tail:tt)*) =&gt; { ... };
-    (ERROR_CHECK TUPLE from($fvar:ident: $ftyp:ty) -&gt; ($( $e:expr ),*) $( $tail:tt )*) =&gt; { ... };
-    (ERROR_CHECK STRUCT from($fvar:ident: $ftyp:ty) -&gt; {$( $v:ident: $e:expr ),*} $( $tail:tt )*) =&gt; { ... };
-    (ERROR_CHECK TUPLE context($cvar:ident: $ctyp:ty, $fvar:ident: $ftyp:ty)
-        -&gt; ($( $e:expr ),*) $( $tail:tt )*) =&gt; { ... };
-    (ERROR_CHECK STRUCT context($cvar:ident: $ctyp:ty, $fvar:ident: $ftyp:ty)
-        -&gt; {$( $v:ident: $e:expr ),*} $( $tail:tt )*) =&gt; { ... };
-    (ERROR_CHECK $imode:tt ) =&gt; { ... };
-    (IDENT $ident:ident) =&gt; { ... };
-}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 8298; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 8298 3500">
+</div></div><div class="example" id="quick_error"><a href="#quick_error"><h3>Macro <i>`quick_error`</i></h3></a><pre class="rust">macro_rules! quick_error {&#10;    (   $(#[$meta:meta])*&#10;        pub enum $name:ident { $($chunks:tt)* }&#10;    ) =&gt; { ... };&#10;    (   $(#[$meta:meta])*&#10;        enum $name:ident { $($chunks:tt)* }&#10;    ) =&gt; { ... };&#10;    (   $(#[$meta:meta])*&#10;        pub enum $name:ident wraps $enum_name:ident { $($chunks:tt)* }&#10;    ) =&gt; { ... };&#10;    (   $(#[$meta:meta])*&#10;        pub enum $name:ident wraps pub $enum_name:ident { $($chunks:tt)* }&#10;    ) =&gt; { ... };&#10;    (   $(#[$meta:meta])*&#10;        enum $name:ident wraps $enum_name:ident { $($chunks:tt)* }&#10;    ) =&gt; { ... };&#10;    (   $(#[$meta:meta])*&#10;        enum $name:ident wraps pub $enum_name:ident { $($chunks:tt)* }&#10;    ) =&gt; { ... };&#10;    (&#10;        WRAPPER $internal:ident [ $($strdef:tt)* ] $strname:ident&#10;        $(#[$meta:meta])*&#10;    ) =&gt; { ... };&#10;    (SORT [enum $name:ident $( #[$meta:meta] )*]&#10;        items [$($( #[$imeta:meta] )*&#10;                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]&#10;                                {$( $ifuncs:tt )*} )* ]&#10;        buf [ ]&#10;        queue [ ]&#10;    ) =&gt; { ... };&#10;    (SORT [pub enum $name:ident $( #[$meta:meta] )*]&#10;        items [$($( #[$imeta:meta] )*&#10;                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]&#10;                                {$( $ifuncs:tt )*} )* ]&#10;        buf [ ]&#10;        queue [ ]&#10;    ) =&gt; { ... };&#10;    (SORT [$( $def:tt )*]&#10;        items [$($( #[$imeta:meta] )*&#10;                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]&#10;                                {$( $ifuncs:tt )*} )* ]&#10;        buf [$( #[$bmeta:meta] )*]&#10;        queue [ #[$qmeta:meta] $( $tail:tt )*]&#10;    ) =&gt; { ... };&#10;    (SORT [$( $def:tt )*]&#10;        items [$($( #[$imeta:meta] )*&#10;                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]&#10;                                {$( $ifuncs:tt )*} )* ]&#10;        buf [$( #[$bmeta:meta] )*]&#10;        queue [ $qitem:ident $( $tail:tt )*]&#10;    ) =&gt; { ... };&#10;    (SORT [$( $def:tt )*]&#10;        items [$($( #[$imeta:meta] )*&#10;                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]&#10;                                {$( $ifuncs:tt )*} )* ]&#10;        buf [$( #[$bmeta:meta] )*&#10;            =&gt; $bitem:ident: $bmode:tt [$( $bvar:ident: $btyp:ty ),*] ]&#10;        queue [ #[$qmeta:meta] $( $tail:tt )*]&#10;    ) =&gt; { ... };&#10;    (SORT [$( $def:tt )*]&#10;        items [$($( #[$imeta:meta] )*&#10;                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]&#10;                                {$( $ifuncs:tt )*} )* ]&#10;        buf [$( #[$bmeta:meta] )* =&gt; $bitem:ident: UNIT [ ] ]&#10;        queue [($( $qvar:ident: $qtyp:ty ),+) $( $tail:tt )*]&#10;    ) =&gt; { ... };&#10;    (SORT [$( $def:tt )*]&#10;        items [$($( #[$imeta:meta] )*&#10;                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]&#10;                                {$( $ifuncs:tt )*} )* ]&#10;        buf [$( #[$bmeta:meta] )* =&gt; $bitem:ident: UNIT [ ] ]&#10;        queue [{ $( $qvar:ident: $qtyp:ty ),+} $( $tail:tt )*]&#10;    ) =&gt; { ... };&#10;    (SORT [$( $def:tt )*]&#10;        items [$($( #[$imeta:meta] )*&#10;                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]&#10;                                {$( $ifuncs:tt )*} )* ]&#10;        buf [$( #[$bmeta:meta] )* =&gt; $bitem:ident: UNIT [ ] ]&#10;        queue [{$( $qvar:ident: $qtyp:ty ),+ ,} $( $tail:tt )*]&#10;    ) =&gt; { ... };&#10;    (SORT [$( $def:tt )*]&#10;        items [$($( #[$imeta:meta] )*&#10;                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]&#10;                                {$( $ifuncs:tt )*} )* ]&#10;        buf [$( #[$bmeta:meta] )*&#10;                 =&gt; $bitem:ident: $bmode:tt [$( $bvar:ident: $btyp:ty ),*] ]&#10;        queue [ {$( $qfuncs:tt )*} $( $tail:tt )*]&#10;    ) =&gt; { ... };&#10;    (SORT [$( $def:tt )*]&#10;        items [$($( #[$imeta:meta] )*&#10;                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]&#10;                                {$( $ifuncs:tt )*} )* ]&#10;        buf [$( #[$bmeta:meta] )*&#10;                 =&gt; $bitem:ident: $bmode:tt [$( $bvar:ident: $btyp:ty ),*] ]&#10;        queue [ $qitem:ident $( $tail:tt )*]&#10;    ) =&gt; { ... };&#10;    (SORT [$( $def:tt )*]&#10;        items [$($( #[$imeta:meta] )*&#10;                  =&gt; $iitem:ident: $imode:tt [$( $ivar:ident: $ityp:ty ),*]&#10;                                {$( $ifuncs:tt )*} )* ]&#10;        buf [$( #[$bmeta:meta] )*&#10;            =&gt; $bitem:ident: $bmode:tt [$( $bvar:ident: $btyp:ty ),*] ]&#10;        queue [ ]&#10;    ) =&gt; { ... };&#10;    (ENUM_DEFINITION [pub enum $name:ident $( #[$meta:meta] )*]&#10;        body [$($( #[$imeta:meta] )*&#10;            =&gt; $iitem:ident ($(($( $ttyp:ty ),+))*) {$({$( $svar:ident: $styp:ty ),*})*} )* ]&#10;        queue [ ]&#10;    ) =&gt; { ... };&#10;    (ENUM_DEFINITION [enum $name:ident $( #[$meta:meta] )*]&#10;        body [$($( #[$imeta:meta] )*&#10;            =&gt; $iitem:ident ($(($( $ttyp:ty ),+))*) {$({$( $svar:ident: $styp:ty ),*})*} )* ]&#10;        queue [ ]&#10;    ) =&gt; { ... };&#10;    (ENUM_DEFINITION [$( $def:tt )*]&#10;        body [$($( #[$imeta:meta] )*&#10;            =&gt; $iitem:ident ($(($( $ttyp:ty ),+))*) {$({$( $svar:ident: $styp:ty ),*})*} )* ]&#10;        queue [$( #[$qmeta:meta] )*&#10;            =&gt; $qitem:ident: UNIT [ ] $( $queue:tt )*]&#10;    ) =&gt; { ... };&#10;    (ENUM_DEFINITION [$( $def:tt )*]&#10;        body [$($( #[$imeta:meta] )*&#10;            =&gt; $iitem:ident ($(($( $ttyp:ty ),+))*) {$({$( $svar:ident: $styp:ty ),*})*} )* ]&#10;        queue [$( #[$qmeta:meta] )*&#10;            =&gt; $qitem:ident: TUPLE [$( $qvar:ident: $qtyp:ty ),+] $( $queue:tt )*]&#10;    ) =&gt; { ... };&#10;    (ENUM_DEFINITION [$( $def:tt )*]&#10;        body [$($( #[$imeta:meta] )*&#10;            =&gt; $iitem:ident ($(($( $ttyp:ty ),+))*) {$({$( $svar:ident: $styp:ty ),*})*} )* ]&#10;        queue [$( #[$qmeta:meta] )*&#10;            =&gt; $qitem:ident: STRUCT [$( $qvar:ident: $qtyp:ty ),*] $( $queue:tt )*]&#10;    ) =&gt; { ... };&#10;    (IMPLEMENTATIONS&#10;        $name:ident {$(&#10;            $item:ident: $imode:tt [$(#[$imeta:meta])*] [$( $var:ident: $typ:ty ),*] {$( $funcs:tt )*}&#10;        )*}&#10;    ) =&gt; { ... };&#10;    (FIND_DISPLAY_IMPL $name:ident $item:ident: $imode:tt&#10;        { display($self_:tt) -&gt; ($( $exprs:tt )*) $( $tail:tt )*}&#10;    ) =&gt; { ... };&#10;    (FIND_DISPLAY_IMPL $name:ident $item:ident: $imode:tt&#10;        { display($pattern:expr) $( $tail:tt )*}&#10;    ) =&gt; { ... };&#10;    (FIND_DISPLAY_IMPL $name:ident $item:ident: $imode:tt&#10;        { display($pattern:expr, $( $exprs:tt )*) $( $tail:tt )*}&#10;    ) =&gt; { ... };&#10;    (FIND_DISPLAY_IMPL $name:ident $item:ident: $imode:tt&#10;        { $t:tt $( $tail:tt )*}&#10;    ) =&gt; { ... };&#10;    (FIND_DISPLAY_IMPL $name:ident $item:ident: $imode:tt&#10;        { }&#10;    ) =&gt; { ... };&#10;    (FIND_DESCRIPTION_IMPL $item:ident: $imode:tt $me:ident $fmt:ident&#10;        [$( $var:ident ),*]&#10;        { description($expr:expr) $( $tail:tt )*}&#10;    ) =&gt; { ... };&#10;    (FIND_DESCRIPTION_IMPL $item:ident: $imode:tt $me:ident $fmt:ident&#10;        [$( $var:ident ),*]&#10;        { $t:tt $( $tail:tt )*}&#10;    ) =&gt; { ... };&#10;    (FIND_DESCRIPTION_IMPL $item:ident: $imode:tt $me:ident $fmt:ident&#10;        [$( $var:ident ),*]&#10;        { }&#10;    ) =&gt; { ... };&#10;    (FIND_CAUSE_IMPL $item:ident: $imode:tt&#10;        [$( $var:ident ),*]&#10;        { cause($expr:expr) $( $tail:tt )*}&#10;    ) =&gt; { ... };&#10;    (FIND_CAUSE_IMPL $item:ident: $imode:tt&#10;        [$( $var:ident ),*]&#10;        { $t:tt $( $tail:tt )*}&#10;    ) =&gt; { ... };&#10;    (FIND_CAUSE_IMPL $item:ident: $imode:tt&#10;        [$( $var:ident ),*]&#10;        { }&#10;    ) =&gt; { ... };&#10;    (FIND_FROM_IMPL $name:ident $item:ident: $imode:tt&#10;        [$( $var:ident: $typ:ty ),*]&#10;        { from() $( $tail:tt )*}&#10;    ) =&gt; { ... };&#10;    (FIND_FROM_IMPL $name:ident $item:ident: UNIT&#10;        [ ]&#10;        { from($ftyp:ty) $( $tail:tt )*}&#10;    ) =&gt; { ... };&#10;    (FIND_FROM_IMPL $name:ident $item:ident: TUPLE&#10;        [$( $var:ident: $typ:ty ),*]&#10;        { from($fvar:ident: $ftyp:ty) -&gt; ($( $texpr:expr ),*) $( $tail:tt )*}&#10;    ) =&gt; { ... };&#10;    (FIND_FROM_IMPL $name:ident $item:ident: STRUCT&#10;        [$( $var:ident: $typ:ty ),*]&#10;        { from($fvar:ident: $ftyp:ty) -&gt; {$( $tvar:ident: $texpr:expr ),*} $( $tail:tt )*}&#10;    ) =&gt; { ... };&#10;    (FIND_FROM_IMPL $name:ident $item:ident: $imode:tt&#10;        [$( $var:ident: $typ:ty ),*]&#10;        { $t:tt $( $tail:tt )*}&#10;    ) =&gt; { ... };&#10;    (FIND_FROM_IMPL $name:ident $item:ident: $imode:tt&#10;        [$( $var:ident: $typ:ty ),*]&#10;        { }&#10;    ) =&gt; { ... };&#10;    (FIND_CONTEXT_IMPL $name:ident $item:ident: TUPLE&#10;        [$( $var:ident: $typ:ty ),*]&#10;        { context($cvar:ident: AsRef&lt;$ctyp:ty&gt;, $fvar:ident: $ftyp:ty)&#10;            -&gt; ($( $texpr:expr ),*) $( $tail:tt )* }&#10;    ) =&gt; { ... };&#10;    (FIND_CONTEXT_IMPL $name:ident $item:ident: TUPLE&#10;        [$( $var:ident: $typ:ty ),*]&#10;        { context($cvar:ident: $ctyp:ty, $fvar:ident: $ftyp:ty)&#10;            -&gt; ($( $texpr:expr ),*) $( $tail:tt )* }&#10;    ) =&gt; { ... };&#10;    (FIND_CONTEXT_IMPL $name:ident $item:ident: STRUCT&#10;        [$( $var:ident: $typ:ty ),*]&#10;        { context($cvar:ident: AsRef&lt;$ctyp:ty&gt;, $fvar:ident: $ftyp:ty)&#10;            -&gt; {$( $tvar:ident: $texpr:expr ),*} $( $tail:tt )* }&#10;    ) =&gt; { ... };&#10;    (FIND_CONTEXT_IMPL $name:ident $item:ident: STRUCT&#10;        [$( $var:ident: $typ:ty ),*]&#10;        { context($cvar:ident: $ctyp:ty, $fvar:ident: $ftyp:ty)&#10;            -&gt; {$( $tvar:ident: $texpr:expr ),*} $( $tail:tt )* }&#10;    ) =&gt; { ... };&#10;    (FIND_CONTEXT_IMPL $name:ident $item:ident: $imode:tt&#10;        [$( $var:ident: $typ:ty ),*]&#10;        { $t:tt $( $tail:tt )*}&#10;    ) =&gt; { ... };&#10;    (FIND_CONTEXT_IMPL $name:ident $item:ident: $imode:tt&#10;        [$( $var:ident: $typ:ty ),*]&#10;        { }&#10;    ) =&gt; { ... };&#10;    (ITEM_BODY $(#[$imeta:meta])* $item:ident: UNIT&#10;    ) =&gt; { ... };&#10;    (ITEM_BODY $(#[$imeta:meta])* $item:ident: TUPLE&#10;        [$( $typ:ty ),*]&#10;    ) =&gt; { ... };&#10;    (ITEM_BODY $(#[$imeta:meta])* $item:ident: STRUCT&#10;        [$( $var:ident: $typ:ty ),*]&#10;    ) =&gt; { ... };&#10;    (ITEM_PATTERN $name:ident $item:ident: UNIT []&#10;    ) =&gt; { ... };&#10;    (ITEM_PATTERN $name:ident $item:ident: TUPLE&#10;        [$( ref $var:ident ),*]&#10;    ) =&gt; { ... };&#10;    (ITEM_PATTERN $name:ident $item:ident: STRUCT&#10;        [$( ref $var:ident ),*]&#10;    ) =&gt; { ... };&#10;    (ERROR_CHECK $imode:tt display($self_:tt) -&gt; ($( $exprs:tt )*) $( $tail:tt )*) =&gt; { ... };&#10;    (ERROR_CHECK $imode:tt display($pattern: expr) $( $tail:tt )*) =&gt; { ... };&#10;    (ERROR_CHECK $imode:tt display($pattern: expr, $( $exprs:tt )*) $( $tail:tt )*) =&gt; { ... };&#10;    (ERROR_CHECK $imode:tt description($expr:expr) $( $tail:tt )*) =&gt; { ... };&#10;    (ERROR_CHECK $imode:tt cause($expr:expr) $($tail:tt)*) =&gt; { ... };&#10;    (ERROR_CHECK $imode:tt from() $($tail:tt)*) =&gt; { ... };&#10;    (ERROR_CHECK $imode:tt from($ftyp:ty) $($tail:tt)*) =&gt; { ... };&#10;    (ERROR_CHECK TUPLE from($fvar:ident: $ftyp:ty) -&gt; ($( $e:expr ),*) $( $tail:tt )*) =&gt; { ... };&#10;    (ERROR_CHECK STRUCT from($fvar:ident: $ftyp:ty) -&gt; {$( $v:ident: $e:expr ),*} $( $tail:tt )*) =&gt; { ... };&#10;    (ERROR_CHECK TUPLE context($cvar:ident: $ctyp:ty, $fvar:ident: $ftyp:ty)&#10;        -&gt; ($( $e:expr ),*) $( $tail:tt )*) =&gt; { ... };&#10;    (ERROR_CHECK STRUCT context($cvar:ident: $ctyp:ty, $fvar:ident: $ftyp:ty)&#10;        -&gt; {$( $v:ident: $e:expr ),*} $( $tail:tt )*) =&gt; { ... };&#10;    (ERROR_CHECK $imode:tt ) =&gt; { ... };&#10;    (IDENT $ident:ident) =&gt; { ... };&#10;}</pre><br><input class="opt_ckbox" type="checkbox" checked><label>Optimized layout</label><div style="width: 8298; height:auto" class="dia unoptimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 8298 3500">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -28717,7 +28491,7 @@ ident</text>
 <path d=" M 25 75 h 10"/>
 <path d=" M 8263 75 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="202" width="1486" x="10" y="3288"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="3309">
@@ -29089,7 +28863,7 @@ are token trees.</text>
 </g>
 </g>
 </svg>
-</div><div style="width: 7702; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 7702 2919">
+</div><div style="width: 7702; height: auto" class="dia optimized"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 7702 2919">
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -36154,7 +35928,7 @@ UNIT</text>
 <path d=" M 25 75 h 10"/>
 <path d=" M 7667 75 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="202" width="1486" x="10" y="2707"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="2728">

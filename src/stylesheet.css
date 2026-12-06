@@ -1,0 +1,159 @@
+/* The dark palette is the base. The light themes override the fragment fills. */
+
+.railroad-themed .fragment_ty > .nonterminal > rect {
+  fill: hsl(0, 100%, 30%);
+}
+
+.railroad-themed .fragment_ident > .nonterminal > rect {
+  fill: hsl(39, 100%, 30%);
+}
+
+.railroad-themed .fragment_path > .nonterminal > rect {
+  fill: hsl(120, 100%, 25%);
+}
+
+.railroad-themed .fragment_expr > .nonterminal > rect {
+  fill: hsl(60, 100%, 25%);
+}
+
+.railroad-themed .fragment_pat > .nonterminal > rect {
+  fill: hsl(195, 100%, 25%);
+}
+
+.railroad-themed .fragment_pat_param > .nonterminal > rect {
+  fill: hsl(215, 100%, 30%);
+}
+
+.railroad-themed .fragment_stmt > .nonterminal > rect {
+  fill: hsl(205, 100%, 25%);
+}
+
+.railroad-themed .fragment_block > .nonterminal > rect {
+  fill: hsl(164, 100%, 25%);
+}
+
+.railroad-themed .fragment_item > .nonterminal > rect {
+  fill: hsl(300, 24%, 25%);
+}
+
+.railroad-themed .fragment_meta > .nonterminal > rect {
+  fill: hsl(300, 76%, 30%);
+}
+
+.railroad-themed .fragment_tt > .nonterminal > rect {
+  fill: hsl(174, 72%, 30%);
+}
+
+.railroad-themed .fragment_vis > .nonterminal > rect {
+  fill: hsl(33, 100%, 25%);
+}
+
+.railroad-themed .fragment_literal > .nonterminal > rect {
+  fill: hsl(20, 93%, 30%);
+}
+
+.railroad-themed .fragment_lifetime > .nonterminal > rect {
+  fill: teal;
+}
+
+.railroad-theme-light .fragment_ty > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_ty > .nonterminal > rect,
+.railroad-theme-rust .fragment_ty > .nonterminal > rect {
+  fill: red;
+}
+
+.railroad-theme-light .fragment_ident > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_ident > .nonterminal > rect,
+.railroad-theme-rust .fragment_ident > .nonterminal > rect {
+  fill: orange;
+}
+
+.railroad-theme-light .fragment_path > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_path > .nonterminal > rect,
+.railroad-theme-rust .fragment_path > .nonterminal > rect {
+  fill: green;
+}
+
+.railroad-theme-light .fragment_expr > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_expr > .nonterminal > rect,
+.railroad-theme-rust .fragment_expr > .nonterminal > rect {
+  fill: yellow;
+}
+
+.railroad-theme-light .fragment_pat > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_pat > .nonterminal > rect,
+.railroad-theme-rust .fragment_pat > .nonterminal > rect {
+  fill: deepskyblue;
+}
+
+.railroad-theme-light .fragment_pat_param > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_pat_param > .nonterminal > rect,
+.railroad-theme-rust .fragment_pat_param > .nonterminal > rect {
+  fill: steelblue;
+}
+
+.railroad-theme-light .fragment_stmt > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_stmt > .nonterminal > rect,
+.railroad-theme-rust .fragment_stmt > .nonterminal > rect {
+  fill: aqua;
+}
+
+.railroad-theme-light .fragment_block > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_block > .nonterminal > rect,
+.railroad-theme-rust .fragment_block > .nonterminal > rect {
+  fill: aquamarine;
+}
+
+.railroad-theme-light .fragment_item > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_item > .nonterminal > rect,
+.railroad-theme-rust .fragment_item > .nonterminal > rect {
+  fill: thistle;
+}
+
+.railroad-theme-light .fragment_meta > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_meta > .nonterminal > rect,
+.railroad-theme-rust .fragment_meta > .nonterminal > rect {
+  fill: violet;
+}
+
+.railroad-theme-light .fragment_tt > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_tt > .nonterminal > rect,
+.railroad-theme-rust .fragment_tt > .nonterminal > rect {
+  fill: turquoise;
+}
+
+.railroad-theme-light .fragment_vis > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_vis > .nonterminal > rect,
+.railroad-theme-rust .fragment_vis > .nonterminal > rect {
+  fill: gold;
+}
+
+.railroad-theme-light .fragment_literal > .nonterminal > rect,
+.railroad-theme-light-safe .fragment_literal > .nonterminal > rect,
+.railroad-theme-rust .fragment_literal > .nonterminal > rect {
+  fill: salmon;
+}
+
+/* The legend layout is shared across themes. */
+
+.railroad-themed .legend {
+  transform: scale(0.85);
+  transform-origin: bottom left;
+}
+
+.railroad-themed .legend > rect {
+  stroke: grey;
+  stroke-width: 0.5px;
+  stroke-dasharray: 2px;
+  fill: rgba(90, 90, 90, .1);
+}
+
+.railroad-themed .legend .comment:first-child {
+  text-decoration: underline;
+}
+
+.railroad-theme-light .legend > rect,
+.railroad-theme-light-safe .legend > rect,
+.railroad-theme-rust .legend > rect {
+  stroke: black;
+}

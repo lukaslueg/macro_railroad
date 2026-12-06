@@ -1,148 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad" viewBox="0 0 1310 316">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="railroad railroad-themed railroad-theme-light" viewBox="0 0 1310 316">
 <style type="text/css">
-svg.railroad {
-background-color: hsl(30, 20%, 95%);
-background-size: 15px 15px;
-background-image: linear-gradient(to right, rgba(30, 30, 30, .05) 1px, transparent 1px),
-		  linear-gradient(to bottom, rgba(30, 30, 30, .05) 1px, transparent 1px);
-}
-
-svg.railroad rect.railroad_canvas {
-stroke-width: 0px;
-fill: none;
-}
-
-svg.railroad path {
-stroke-width: 3px;
-stroke: black;
-fill: none;
-}
-
-svg.railroad .continuation circle,
-svg.railroad .continuation-start circle,
-svg.railroad .continuation-end circle {
-fill: black;
-stroke: none;
-}
-
-svg.railroad .debug {
-stroke-width: 1px;
-stroke: red;
-}
-
-svg.railroad text {
-font: 14px monospace;
-text-anchor: middle;
-}
-
-svg.railroad .nonterminal text {
-font-weight: bold;
-}
-
-svg.railroad text.comment {
-font: italic 12px monospace;
-}
-
-svg.railroad rect,
-svg.railroad .annotation > path.annotation-marker {
-stroke-width: 3px;
-stroke: black;
-fill:hsl(-290, 70%, 90%);
-}
-
-svg.railroad g.labeledbox > rect,
-svg.railroad .annotation > path.annotation-connector {
-stroke-width: 1px;
-stroke: grey;
-stroke-dasharray: 5px;
-fill: rgb(90, 90, 150);
-fill-opacity: .1;
-}
-
-svg.railroad .annotation > path.annotation-connector {
-fill: none;
-}
-
-/* Annotation markers use wavy arrows distinct from rail traversal arrows. */
-
-svg.railroad .annotation > path.annotation-direction {
-stroke-width: 2px;
-stroke: black;
-}
-</style>
+/*&#10;The Rust, Coal, Navy, and Ayu palettes are derived from mdBook (MPL-2.0).&#10;https://github.com/rust-lang/mdBook/blob/b90df240a318da0c59ec3efe6b75a58f63c6c459/crates/mdbook-html/front-end/css/variables.css&#10;&#10;Keep the common and theme-specific selectors at equal specificity so callers&#10;can override them with their own stylesheets.&#10;*/&#10;/* Grid backgrounds for browser rendering. */&#10;.railroad-theme-light {&#10;  background-color: hsl(30, 20%, 95%);&#10;  background-image: linear-gradient(to right, rgba(30, 30, 30, .05) 1px, transparent 1px),&#10;                    linear-gradient(to bottom, rgba(30, 30, 30, .05) 1px, transparent 1px);&#10;}&#10;&#10;.railroad-theme-dark {&#10;  background-color: hsl(230, 10%, 20%);&#10;  background-image: linear-gradient(to right, rgba(150, 150, 150, .05) 1px, transparent 1px),&#10;                    linear-gradient(to bottom, rgba(150, 150, 150, .05) 1px, transparent 1px);&#10;}&#10;&#10;.railroad-theme-rust {&#10;  background-color: hsl(60, 9%, 87%);&#10;  background-image: linear-gradient(to right, rgba(38, 38, 37, .05) 1px, transparent 1px),&#10;                    linear-gradient(to bottom, rgba(38, 38, 37, .05) 1px, transparent 1px);&#10;}&#10;&#10;.railroad-theme-coal {&#10;  background-color: hsl(200, 7%, 8%);&#10;  background-image: linear-gradient(to right, rgba(152, 163, 173, .05) 1px, transparent 1px),&#10;                    linear-gradient(to bottom, rgba(152, 163, 173, .05) 1px, transparent 1px);&#10;}&#10;&#10;.railroad-theme-navy {&#10;  background-color: hsl(226, 23%, 11%);&#10;  background-image: linear-gradient(to right, rgba(188, 189, 208, .05) 1px, transparent 1px),&#10;                    linear-gradient(to bottom, rgba(188, 189, 208, .05) 1px, transparent 1px);&#10;}&#10;&#10;.railroad-theme-ayu {&#10;  background-color: hsl(210, 25%, 8%);&#10;  background-image: linear-gradient(to right, rgba(197, 197, 197, .05) 1px, transparent 1px),&#10;                    linear-gradient(to bottom, rgba(197, 197, 197, .05) 1px, transparent 1px);&#10;}&#10;&#10;.railroad-theme-light,&#10;.railroad-theme-dark,&#10;.railroad-theme-rust,&#10;.railroad-theme-coal,&#10;.railroad-theme-navy,&#10;.railroad-theme-ayu {&#10;  background-size: 15px 15px;&#10;}&#10;&#10;/* The render-safe themes paint the SVG canvas instead of the CSS background. */&#10;.railroad-themed rect.railroad_canvas {&#10;  stroke-width: 0px;&#10;  fill: none;&#10;}&#10;&#10;.railroad-theme-light-safe rect.railroad_canvas {&#10;  fill: hsl(30, 20%, 95%);&#10;}&#10;&#10;.railroad-theme-dark-safe rect.railroad_canvas {&#10;  fill: hsl(230, 10%, 20%);&#10;}&#10;&#10;.railroad-themed path {&#10;  stroke-width: 3px;&#10;  stroke: black;&#10;  fill: none;&#10;}&#10;&#10;.railroad-theme-dark path,&#10;.railroad-theme-dark-safe path {&#10;  stroke: hsl(200, 10%, 60%);&#10;}&#10;&#10;.railroad-theme-rust path {&#10;  stroke: #262625;&#10;}&#10;&#10;.railroad-theme-coal path {&#10;  stroke: #98a3ad;&#10;}&#10;&#10;.railroad-theme-navy path {&#10;  stroke: #bcbdd0;&#10;}&#10;&#10;.railroad-theme-ayu path {&#10;  stroke: #c5c5c5;&#10;}&#10;&#10;.railroad-themed .continuation circle,&#10;.railroad-themed .continuation-start circle,&#10;.railroad-themed .continuation-end circle {&#10;  fill: black;&#10;  stroke: none;&#10;}&#10;&#10;.railroad-theme-dark .continuation circle,&#10;.railroad-theme-dark .continuation-start circle,&#10;.railroad-theme-dark .continuation-end circle,&#10;.railroad-theme-dark-safe .continuation circle,&#10;.railroad-theme-dark-safe .continuation-start circle,&#10;.railroad-theme-dark-safe .continuation-end circle {&#10;  fill: hsl(200, 10%, 60%);&#10;}&#10;&#10;.railroad-theme-rust .continuation circle,&#10;.railroad-theme-rust .continuation-start circle,&#10;.railroad-theme-rust .continuation-end circle {&#10;  fill: #262625;&#10;}&#10;&#10;.railroad-theme-coal .continuation circle,&#10;.railroad-theme-coal .continuation-start circle,&#10;.railroad-theme-coal .continuation-end circle {&#10;  fill: #98a3ad;&#10;}&#10;&#10;.railroad-theme-navy .continuation circle,&#10;.railroad-theme-navy .continuation-start circle,&#10;.railroad-theme-navy .continuation-end circle {&#10;  fill: #bcbdd0;&#10;}&#10;&#10;.railroad-theme-ayu .continuation circle,&#10;.railroad-theme-ayu .continuation-start circle,&#10;.railroad-theme-ayu .continuation-end circle {&#10;  fill: #c5c5c5;&#10;}&#10;&#10;.railroad-themed .debug {&#10;  stroke-width: 1px;&#10;  stroke: red;&#10;}&#10;&#10;.railroad-themed text {&#10;  font: 14px monospace;&#10;  text-anchor: middle;&#10;}&#10;&#10;.railroad-theme-dark text,&#10;.railroad-theme-dark-safe text {&#10;  fill: hsl(230, 30%, 80%);&#10;}&#10;&#10;.railroad-theme-rust text {&#10;  fill: #262625;&#10;}&#10;&#10;.railroad-theme-coal text {&#10;  fill: #98a3ad;&#10;}&#10;&#10;.railroad-theme-navy text {&#10;  fill: #bcbdd0;&#10;}&#10;&#10;.railroad-theme-ayu text {&#10;  fill: #c5c5c5;&#10;}&#10;&#10;.railroad-themed .nonterminal text {&#10;  font-weight: bold;&#10;}&#10;&#10;.railroad-themed text.comment {&#10;  font: italic 12px monospace;&#10;}&#10;&#10;.railroad-themed rect,&#10;.railroad-themed .annotation &gt; path.annotation-marker {&#10;  stroke-width: 3px;&#10;  stroke: black;&#10;  fill: hsl(-290, 70%, 90%);&#10;}&#10;&#10;.railroad-theme-dark rect,&#10;.railroad-theme-dark .annotation &gt; path.annotation-marker,&#10;.railroad-theme-dark-safe rect,&#10;.railroad-theme-dark-safe .annotation &gt; path.annotation-marker {&#10;  stroke: hsl(200, 10%, 50%);&#10;  fill: hsl(230, 20%, 20%);&#10;}&#10;&#10;.railroad-theme-rust rect,&#10;.railroad-theme-rust .annotation &gt; path.annotation-marker {&#10;  stroke: #b38f6b;&#10;  fill: #b3a497;&#10;}&#10;&#10;.railroad-theme-coal rect,&#10;.railroad-theme-coal .annotation &gt; path.annotation-marker {&#10;  stroke: #43484d;&#10;  fill: #1f2124;&#10;}&#10;&#10;.railroad-theme-navy rect,&#10;.railroad-theme-navy .annotation &gt; path.annotation-marker {&#10;  stroke: #737480;&#10;  fill: #282e40;&#10;}&#10;&#10;.railroad-theme-ayu rect,&#10;.railroad-theme-ayu .annotation &gt; path.annotation-marker {&#10;  stroke: #5c6773;&#10;  fill: #191f26;&#10;}&#10;&#10;.railroad-themed g.labeledbox &gt; rect,&#10;.railroad-themed .annotation &gt; path.annotation-connector {&#10;  stroke-width: 1px;&#10;  stroke: grey;&#10;  stroke-dasharray: 5px;&#10;  fill: rgb(90, 90, 150);&#10;  fill-opacity: .1;&#10;}&#10;&#10;.railroad-theme-rust g.labeledbox &gt; rect,&#10;.railroad-theme-rust .annotation &gt; path.annotation-connector {&#10;  stroke: #b38f6b;&#10;  fill: rgb(230, 159, 103);&#10;}&#10;&#10;.railroad-theme-coal g.labeledbox &gt; rect,&#10;.railroad-theme-coal .annotation &gt; path.annotation-connector {&#10;  stroke: #43484d;&#10;  fill: rgb(52, 115, 173);&#10;}&#10;&#10;.railroad-theme-navy g.labeledbox &gt; rect,&#10;.railroad-theme-navy .annotation &gt; path.annotation-connector {&#10;  stroke: #737480;&#10;  fill: rgb(43, 121, 162);&#10;}&#10;&#10;.railroad-theme-ayu g.labeledbox &gt; rect,&#10;.railroad-theme-ayu .annotation &gt; path.annotation-connector {&#10;  stroke: #5c6773;&#10;  fill: rgb(255, 180, 84);&#10;}&#10;&#10;.railroad-themed .annotation &gt; path.annotation-connector {&#10;  fill: none;&#10;}&#10;&#10;/* Annotation markers use wavy arrows distinct from rail traversal arrows. */&#10;.railroad-themed .annotation &gt; path.annotation-direction {&#10;  stroke-width: 2px;&#10;  stroke: black;&#10;}&#10;&#10;.railroad-theme-dark .annotation &gt; path.annotation-direction,&#10;.railroad-theme-dark-safe .annotation &gt; path.annotation-direction {&#10;  stroke: hsl(230, 30%, 80%);&#10;}&#10;&#10;.railroad-theme-rust .annotation &gt; path.annotation-direction {&#10;  stroke: #262625;&#10;}&#10;&#10;.railroad-theme-coal .annotation &gt; path.annotation-direction {&#10;  stroke: #98a3ad;&#10;}&#10;&#10;.railroad-theme-navy .annotation &gt; path.annotation-direction {&#10;  stroke: #bcbdd0;&#10;}&#10;&#10;.railroad-theme-ayu .annotation &gt; path.annotation-direction {&#10;  stroke: #c5c5c5;&#10;}&#10;</style>
 <style type="text/css">
-svg.railroad .fragment_ty > .nonterminal > rect {
-fill: red;
-}
-svg.railroad .fragment_ident > .nonterminal > rect {
-fill: orange;
-}
-
-svg.railroad .fragment_path > .nonterminal > rect {
-fill: green;
-}
-
-svg.railroad .fragment_expr > .nonterminal > rect {
-fill: yellow;
-}
-
-svg.railroad .fragment_pat > .nonterminal > rect {
-fill: deepskyblue;
-}
-
-svg.railroad .fragment_pat_param > .nonterminal > rect {
-fill: steelblue;
-}
-
-svg.railroad .fragment_stmt > .nonterminal > rect {
-fill: aqua;
-}
-
-svg.railroad .fragment_block > .nonterminal > rect {
-fill: aquamarine;
-}
-
-svg.railroad .fragment_item > .nonterminal > rect {
-fill: thistle;
-}
-
-svg.railroad .fragment_meta > .nonterminal > rect {
-fill: violet;
-}
-
-svg.railroad .fragment_tt > .nonterminal > rect {
-fill: turquoise;
-}
-
-svg.railroad .fragment_vis > .nonterminal > rect {
-fill: gold;
-}
-
-svg.railroad .fragment_literal > .nonterminal > rect {
-fill: salmon;
-}
-
-svg.railroad .fragment_lifetime > .nonterminal > rect {
-fill: teal;
-}
-
-svg.railroad .legend {
-transform: scale(0.85);
-transform-origin: bottom left;
-/*transform-box: fill-box;*/
-}
-
-svg.railroad .legend > rect {
-stroke: black;
-stroke-width: 0.5px;
-stroke-dasharray: 2px;
-fill: rgba(90, 90, 90, .1)
-}
-
-svg.railroad .legend .comment:first-child {
-text-decoration: underline;
-}
-</style>
+/* The dark palette is the base. The light themes override the fragment fills. */&#10;&#10;.railroad-themed .fragment_ty &gt; .nonterminal &gt; rect {&#10;  fill: hsl(0, 100%, 30%);&#10;}&#10;&#10;.railroad-themed .fragment_ident &gt; .nonterminal &gt; rect {&#10;  fill: hsl(39, 100%, 30%);&#10;}&#10;&#10;.railroad-themed .fragment_path &gt; .nonterminal &gt; rect {&#10;  fill: hsl(120, 100%, 25%);&#10;}&#10;&#10;.railroad-themed .fragment_expr &gt; .nonterminal &gt; rect {&#10;  fill: hsl(60, 100%, 25%);&#10;}&#10;&#10;.railroad-themed .fragment_pat &gt; .nonterminal &gt; rect {&#10;  fill: hsl(195, 100%, 25%);&#10;}&#10;&#10;.railroad-themed .fragment_pat_param &gt; .nonterminal &gt; rect {&#10;  fill: hsl(215, 100%, 30%);&#10;}&#10;&#10;.railroad-themed .fragment_stmt &gt; .nonterminal &gt; rect {&#10;  fill: hsl(205, 100%, 25%);&#10;}&#10;&#10;.railroad-themed .fragment_block &gt; .nonterminal &gt; rect {&#10;  fill: hsl(164, 100%, 25%);&#10;}&#10;&#10;.railroad-themed .fragment_item &gt; .nonterminal &gt; rect {&#10;  fill: hsl(300, 24%, 25%);&#10;}&#10;&#10;.railroad-themed .fragment_meta &gt; .nonterminal &gt; rect {&#10;  fill: hsl(300, 76%, 30%);&#10;}&#10;&#10;.railroad-themed .fragment_tt &gt; .nonterminal &gt; rect {&#10;  fill: hsl(174, 72%, 30%);&#10;}&#10;&#10;.railroad-themed .fragment_vis &gt; .nonterminal &gt; rect {&#10;  fill: hsl(33, 100%, 25%);&#10;}&#10;&#10;.railroad-themed .fragment_literal &gt; .nonterminal &gt; rect {&#10;  fill: hsl(20, 93%, 30%);&#10;}&#10;&#10;.railroad-themed .fragment_lifetime &gt; .nonterminal &gt; rect {&#10;  fill: teal;&#10;}&#10;&#10;.railroad-theme-light .fragment_ty &gt; .nonterminal &gt; rect,&#10;.railroad-theme-light-safe .fragment_ty &gt; .nonterminal &gt; rect,&#10;.railroad-theme-rust .fragment_ty &gt; .nonterminal &gt; rect {&#10;  fill: red;&#10;}&#10;&#10;.railroad-theme-light .fragment_ident &gt; .nonterminal &gt; rect,&#10;.railroad-theme-light-safe .fragment_ident &gt; .nonterminal &gt; rect,&#10;.railroad-theme-rust .fragment_ident &gt; .nonterminal &gt; rect {&#10;  fill: orange;&#10;}&#10;&#10;.railroad-theme-light .fragment_path &gt; .nonterminal &gt; rect,&#10;.railroad-theme-light-safe .fragment_path &gt; .nonterminal &gt; rect,&#10;.railroad-theme-rust .fragment_path &gt; .nonterminal &gt; rect {&#10;  fill: green;&#10;}&#10;&#10;.railroad-theme-light .fragment_expr &gt; .nonterminal &gt; rect,&#10;.railroad-theme-light-safe .fragment_expr &gt; .nonterminal &gt; rect,&#10;.railroad-theme-rust .fragment_expr &gt; .nonterminal &gt; rect {&#10;  fill: yellow;&#10;}&#10;&#10;.railroad-theme-light .fragment_pat &gt; .nonterminal &gt; rect,&#10;.railroad-theme-light-safe .fragment_pat &gt; .nonterminal &gt; rect,&#10;.railroad-theme-rust .fragment_pat &gt; .nonterminal &gt; rect {&#10;  fill: deepskyblue;&#10;}&#10;&#10;.railroad-theme-light .fragment_pat_param &gt; .nonterminal &gt; rect,&#10;.railroad-theme-light-safe .fragment_pat_param &gt; .nonterminal &gt; rect,&#10;.railroad-theme-rust .fragment_pat_param &gt; .nonterminal &gt; rect {&#10;  fill: steelblue;&#10;}&#10;&#10;.railroad-theme-light .fragment_stmt &gt; .nonterminal &gt; rect,&#10;.railroad-theme-light-safe .fragment_stmt &gt; .nonterminal &gt; rect,&#10;.railroad-theme-rust .fragment_stmt &gt; .nonterminal &gt; rect {&#10;  fill: aqua;&#10;}&#10;&#10;.railroad-theme-light .fragment_block &gt; .nonterminal &gt; rect,&#10;.railroad-theme-light-safe .fragment_block &gt; .nonterminal &gt; rect,&#10;.railroad-theme-rust .fragment_block &gt; .nonterminal &gt; rect {&#10;  fill: aquamarine;&#10;}&#10;&#10;.railroad-theme-light .fragment_item &gt; .nonterminal &gt; rect,&#10;.railroad-theme-light-safe .fragment_item &gt; .nonterminal &gt; rect,&#10;.railroad-theme-rust .fragment_item &gt; .nonterminal &gt; rect {&#10;  fill: thistle;&#10;}&#10;&#10;.railroad-theme-light .fragment_meta &gt; .nonterminal &gt; rect,&#10;.railroad-theme-light-safe .fragment_meta &gt; .nonterminal &gt; rect,&#10;.railroad-theme-rust .fragment_meta &gt; .nonterminal &gt; rect {&#10;  fill: violet;&#10;}&#10;&#10;.railroad-theme-light .fragment_tt &gt; .nonterminal &gt; rect,&#10;.railroad-theme-light-safe .fragment_tt &gt; .nonterminal &gt; rect,&#10;.railroad-theme-rust .fragment_tt &gt; .nonterminal &gt; rect {&#10;  fill: turquoise;&#10;}&#10;&#10;.railroad-theme-light .fragment_vis &gt; .nonterminal &gt; rect,&#10;.railroad-theme-light-safe .fragment_vis &gt; .nonterminal &gt; rect,&#10;.railroad-theme-rust .fragment_vis &gt; .nonterminal &gt; rect {&#10;  fill: gold;&#10;}&#10;&#10;.railroad-theme-light .fragment_literal &gt; .nonterminal &gt; rect,&#10;.railroad-theme-light-safe .fragment_literal &gt; .nonterminal &gt; rect,&#10;.railroad-theme-rust .fragment_literal &gt; .nonterminal &gt; rect {&#10;  fill: salmon;&#10;}&#10;&#10;/* The legend layout is shared across themes. */&#10;&#10;.railroad-themed .legend {&#10;  transform: scale(0.85);&#10;  transform-origin: bottom left;&#10;}&#10;&#10;.railroad-themed .legend &gt; rect {&#10;  stroke: grey;&#10;  stroke-width: 0.5px;&#10;  stroke-dasharray: 2px;&#10;  fill: rgba(90, 90, 90, .1);&#10;}&#10;&#10;.railroad-themed .legend .comment:first-child {&#10;  text-decoration: underline;&#10;}&#10;&#10;.railroad-theme-light .legend &gt; rect,&#10;.railroad-theme-light-safe .legend &gt; rect,&#10;.railroad-theme-rust .legend &gt; rect {&#10;  stroke: black;&#10;}&#10;</style>
 <rect width="100%" height="100%" class="railroad_canvas"/>
 <g class="verticalgrid">
 <g class="sequence">
@@ -398,7 +258,7 @@ args</text>
 <path d=" M 25 51 h 10"/>
 <path d=" M 1275 51 h 10"/>
 </g>
-<g class=" legend">
+<g class="legend">
 <rect height="134" width="350" x="10" y="172"/>
 <g class="verticalgrid">
 <text class="comment" x="171" y="193">

@@ -62,7 +62,8 @@
 //!
 //! // Create a diagram, add a legend
 //! let mut dia = macro_railroad::diagram::into_diagram(ir, true);
-//! dia.add_default_css();
+//! dia.add_stylesheet(&macro_railroad::railroad::Theme::Light);
+//! dia.add_css(macro_railroad::diagram::DEFAULT_CSS);
 //!
 //! assert!(dia.to_string().starts_with("<svg"));
 //! ```
@@ -77,7 +78,12 @@ pub use railroad;
 
 use syn::parse::Result;
 
-/// Create a syntax diagram as an SVG from the given macro_rules!-source.
+/// Create an unthemed SVG syntax diagram from the given `macro_rules!` source.
+///
+/// To select a theme before rendering, build a diagram with [`diagram::into_diagram`].
+/// For a self-contained SVG, use [`railroad::Diagram::add_stylesheet`] and add
+/// [`diagram::DEFAULT_CSS`] with [`railroad::Diagram::add_css`]. For an inline
+/// diagram, load both stylesheets in the page and call [`railroad::Diagram::set_theme`].
 ///
 /// # Errors
 /// If the input fails to parse as a `macro_rules!`.
@@ -103,6 +109,40 @@ pub fn to_diagram(src: &str) -> Result<String> {
 mod tests {
     use super::*;
     use lowering::{MacroRules, Matcher};
+
+    #[cfg(feature = "resvg")]
+    #[test]
+    fn fragment_colors_follow_the_selected_theme() {
+        use railroad::Theme;
+        use railroad::render::{FitTo, to_png};
+        use railroad::resvg::tiny_skia::{ColorU8, Pixmap};
+
+        let parsed = parser::parse("macro_rules! example { ($item:expr) => {} }").unwrap();
+        let mut diagram = diagram::into_diagram(parsed.into(), false);
+        diagram.embed_bundled_css();
+        diagram.add_css(diagram::DEFAULT_CSS);
+
+        for theme in [
+            Theme::Light,
+            Theme::LightRendersafe,
+            Theme::Rust,
+            Theme::Dark,
+            Theme::DarkRendersafe,
+            Theme::Coal,
+            Theme::Navy,
+            Theme::Ayu,
+        ] {
+            diagram.set_theme(theme);
+            let png = to_png(&diagram.to_string(), &FitTo::MaxWidth(256)).unwrap();
+            let pixmap = Pixmap::decode_png(&png).unwrap();
+            let intensity = if theme.is_light() { 255 } else { 128 };
+            let fill = ColorU8::from_rgba(intensity, intensity, 0, 255).premultiply();
+            assert!(
+                pixmap.pixels().contains(&fill),
+                "wrong expr fill for {theme:?}"
+            );
+        }
+    }
 
     #[test]
     fn pat_param_end_to_end() {
