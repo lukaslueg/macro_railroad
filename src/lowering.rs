@@ -424,37 +424,20 @@ impl Normalizer {
     }
 
     fn normalize(m: &mut Matcher) {
-        let mut changed;
-        // Pound on this element until no more transformations are performed
         loop {
-            changed = false;
-            // TODO RFC 372
-            *m = match ::std::mem::replace(m, Matcher::Empty) {
-                Matcher::Optional(b) => {
-                    let r = Self::normalize_optional(b);
-                    changed |= r.0;
-                    r.1
-                }
-                Matcher::Choice(b) => {
-                    let r = Self::normalize_choice(b);
-                    changed |= r.0;
-                    r.1
-                }
-                Matcher::Sequence(b) => {
-                    let r = Self::normalize_sequence(b);
-                    changed |= r.0;
-                    r.1
-                }
+            let changed;
+            (changed, *m) = match std::mem::replace(m, Matcher::Empty) {
+                Matcher::Optional(b) => Self::normalize_optional(b),
+                Matcher::Choice(b) => Self::normalize_choice(b),
+                Matcher::Sequence(b) => Self::normalize_sequence(b),
                 Matcher::Repeat { content, separator } => {
-                    let r = Self::normalize_repeat(content, separator);
-                    changed |= r.0;
-                    r.1
+                    Self::normalize_repeat(content, separator)
                 }
-                other => other,
+                other => (false, other),
             };
             if !changed {
                 break;
-            };
+            }
         }
     }
 }
