@@ -15,7 +15,7 @@ pub struct MacroRules {
 }
 
 impl MacroRules {
-    /// Recursivly fold common prefixes and suffixes in all rules
+    /// Recursively fold common prefixes and suffixes in all rules.
     pub fn foldcommontails(&mut self) {
         self.normalize();
         self.accept_mut(&mut FoldCommonTails);
@@ -493,202 +493,126 @@ impl TransformVisitor for InternalMacroRemover {
     }
 }
 
-/// Fold common prefixes and suffixes in a `Matcher::Choice`.
-///
-/// If multiple rules have a common prefix and/or suffix, these tails are
-/// to be passed inevitably during invocation. We can therefor pull those out
-/// of the `Matcher::Choice` and form a `Matcher::Sequence` using the common
-/// prefix, the common suffix and the remaining `Choice`.
-struct FoldCommonTails;
+/// A group of alternatives in a choice and the lengths of their shared ends.
+struct Fold {
+    /// At least two sequences, in ascending index order.
+    indices: Vec<usize>,
+    prefix: usize,
+    suffix: usize,
+}
 
-impl FoldCommonTails {
-    // There is quite some complexity involved here because it's not obvious
-    // which optimization is the most valuable one. This might be it.
-    // What we do here is
-    // 1. Determine those rules which share a common prefix (at least one common item)
-    // 2. Determine those rules which share a common suffix
-    // 3. Considering only the largest groups with at least one common item
-    //    (would fold the most rules) determine the longest common prefix/suffix
-    // 4. Select the (prefix, suffix)-tuple with largest number of items.
-    // 5. The remaining parts might have common tails again, so recurse.
-    // 5. Glue the common prefix, the folded core and the common suffix.
-    // 6. Remove those rules from the original `Choice`, which are now represented by the above.
-    // 7. Select the next best candidate and repeat until there are no more common tails.
-    /// Determine the longest common prefix/suffix and the rules which share these.
-    #[allow(clippy::type_complexity)]
-    fn mostcommongroups<'a>(
-        tails: BTreeMap<&Matcher, Vec<&'a Vec<Matcher>>>,
-    ) -> Option<(Vec<&'a Vec<Matcher>>, &'a [Matcher], &'a [Matcher])> {
-        let max_size = tails.values().map(Vec::len).max().unwrap_or_default();
-        if max_size <= 1 {
+impl Fold {
+    /// Pick the largest group sharing a first or last item, preferring prefixes
+    /// on ties. Only then compare the total length of the two shared ends.
+    fn best(rules: &[Matcher]) -> Option<Self> {
+        let mut prefixes = BTreeMap::<_, Vec<usize>>::new();
+        let mut suffixes = BTreeMap::<_, Vec<usize>>::new();
+        for (i, rule) in rules.iter().enumerate() {
+            if let Matcher::Sequence(items) = rule
+                && let (Some(first), Some(last)) = (items.first(), items.last())
+            {
+                prefixes.entry(first).or_default().push(i);
+                suffixes.entry(last).or_default().push(i);
+            }
+        }
+
+        let largest_prefix = prefixes.values().map(Vec::len).max()?;
+        let largest_suffix = suffixes.values().map(Vec::len).max()?;
+        let (groups, size) = if largest_prefix >= largest_suffix {
+            (prefixes, largest_prefix)
+        } else {
+            (suffixes, largest_suffix)
+        };
+        if size < 2 {
             return None;
         }
 
-        tails
+        // max_by_key takes the last tie. BTreeMap keeps that order deterministic.
+        groups
             .into_values()
-            .filter_map(|v| if v.len() == max_size { Some(v) } else { None })
-            .map(|group| {
-                // Figure out the longest prefix common to all
-                let mut lcprefix = &group[0][0..group[0]
-                    .iter()
-                    .zip(group[1])
-                    .take_while(|(a, b)| a == b)
-                    .count()];
-                for s in group.iter().skip(2) {
-                    if lcprefix.is_empty() {
-                        break;
-                    }
-                    lcprefix = &lcprefix[0..lcprefix
-                        .iter()
-                        .zip(s.iter())
-                        .take_while(|(a, b)| a == b)
-                        .count()];
-                }
-                // Figure out the longest suffix common to all
-                // Take care never to overlap the prefix, which we favor implicitly
-                let mut lcsuffix = &group[0][group[0].len()
-                    - group[0]
-                        .iter()
-                        .skip(lcprefix.len())
-                        .rev()
-                        .zip(group[1].iter().skip(lcprefix.len()).rev())
-                        .take_while(|(a, b)| a == b)
-                        .count()..];
-                // Also ensure lcsuffix doesn't overlap with lcprefix
-                let max_possible_suffix_len = group[0].len() - lcprefix.len();
-                if lcsuffix.len() > max_possible_suffix_len {
-                    lcsuffix = &lcsuffix[0..max_possible_suffix_len];
-                }
-                for s in group.iter().skip(2) {
-                    if lcsuffix.is_empty() {
-                        break;
-                    }
-                    // Ensure we don't count a suffix that overlaps the prefix
-                    let max_suffix_len = s.len() - lcprefix.len();
-                    let new_count = lcsuffix
-                        .iter()
-                        .rev()
-                        .zip(s.iter().rev())
-                        .take_while(|(a, b)| a == b)
-                        .take(max_suffix_len)
-                        .count();
-                    let new_start = lcsuffix.len() - new_count;
-                    lcsuffix = &lcsuffix[new_start..];
-                }
-                (group, lcprefix, lcsuffix)
-            })
-            .max_by_key(|(_group, lcp, lcs)| lcp.len() + lcs.len())
+            .filter(|indices| indices.len() == size)
+            .map(|indices| Self::measure(rules, indices))
+            .max_by_key(|fold| fold.prefix + fold.suffix)
     }
 
-    /// Perform one step in folding a `Matcher::Choice`.
-    fn mostcommontails_core(inp: &[Matcher]) -> Option<(Vec<usize>, Matcher)> {
-        // Determine rules with at lest one common prefix/suffix
-        // We use a BTreeMap in order to have deterministic ordering
-        // of otherwise equal elements
-        let mut prefixes = BTreeMap::new();
-        let mut suffixes = BTreeMap::new();
-        for i in inp {
-            if let Matcher::Sequence(i) = i {
-                if let Some(n) = i.first() {
-                    prefixes.entry(n).or_insert_with(Vec::new).push(i);
-                }
-                if let Some(n) = i.last() {
-                    suffixes.entry(n).or_insert_with(Vec::new).push(i);
-                }
-            }
-        }
+    fn measure(rules: &[Matcher], indices: Vec<usize>) -> Self {
+        let mut sequences = indices.iter().map(|&i| match &rules[i] {
+            Matcher::Sequence(items) => items.as_slice(),
+            _ => unreachable!("only sequences are grouped"),
+        });
+        let first = sequences.next().unwrap();
+        let prefix = sequences
+            .clone()
+            .map(|s| first.iter().zip(s).take_while(|(a, b)| a == b).count())
+            .min()
+            .unwrap();
 
-        // If there is a common prefix but no common suffix at all, chose the prefix; vice versa
-        // applies. If both are there, chose the one with the longest common tails, favoring the prefix
-        let group = match (
-            Self::mostcommongroups(prefixes),
-            Self::mostcommongroups(suffixes),
-        ) {
-            (None, None) => {
-                // Neither the most common prefix or suffix yield any more groups. We are done
-                return None;
-            }
-            (Some(p), None) => p,
-            (None, Some(s)) => s,
-            (Some(p), Some(s)) => {
-                if p.0.len() >= s.0.len() {
-                    p
-                } else {
-                    s
-                }
-            }
-        };
-
-        // The merged sequence is made from the common prefix, the uncommon core and the common suffix
-        let mut new_seq = Vec::new();
-
-        // The common prefix
-        new_seq.extend_from_slice(group.1);
-
-        // The core
-        let mut core = group
-            .0
-            .iter()
+        // Compare only what remains, even if the prefix consumed a whole rule.
+        let suffix = sequences
             .map(|s| {
-                // The suffix must not overlap with the prefix. Some rules may have
-                // content entirely within the common prefix/suffix area.
-                let prefix_len = group.1.len();
-                let suffix_len = group.2.len().min(s.len() - prefix_len);
-                let c = &s[prefix_len..s.len() - suffix_len];
-                Matcher::Sequence(c.to_vec())
+                first[prefix..]
+                    .iter()
+                    .rev()
+                    .zip(s[prefix..].iter().rev())
+                    .take_while(|(a, b)| a == b)
+                    .count()
             })
-            .collect::<Vec<_>>();
-        // Recursivly fold this
-        Self::mostcommontails(&mut core);
-        // The exact order currently depends on the auto-derived implementation, this is only here to
-        // have *some* repeatable ordering.
-        core.sort();
-        new_seq.push(Matcher::Choice(core));
-
-        // The common suffix
-        new_seq.extend_from_slice(group.2);
-
-        // We need to let go of the borrows into the groups, so lets collect their indexes
-        // There is some better way to arrange things than that...
-        let mut indices = group
-            .0
-            .into_iter()
-            .filter_map(|s| {
-                inp.iter().position(|n| match n {
-                    Matcher::Sequence(t) => s == t,
-                    _ => false,
-                })
-            })
-            .collect::<Vec<usize>>();
-
-        // guarantees that .swap_remove() can remove by index without re-arrangement
-        indices.sort_by(|a, b| a.cmp(b).reverse());
-
-        let mut v = Matcher::Sequence(new_seq);
-        // Ensure that we come up with a canonical representation (e.g. no Choice(Sequence(Foobar))
-        // vs. Sequence(Choice(Foobar))), so that folding the next-best candidate won't have
-        // to deal with nested structures it can't look into. This basically covers up the fact
-        // that there is no decent impl of Eq for Matcher
-        Normalizer.visit(&mut v);
-        Some((indices, v))
+            .min()
+            .unwrap();
+        Self {
+            indices,
+            prefix,
+            suffix,
+        }
     }
 
-    fn mostcommontails(inp: &mut Vec<Matcher>) {
-        // We expect slices in `core`, so we temporarily put everything into
-        // Sequences. This gets cleaned up during normalization.
-        for e in inp.iter_mut() {
-            *e = match std::mem::replace(e, Matcher::Empty) {
-                Matcher::Sequence(v) => Matcher::Sequence(v),
-                other => Matcher::Sequence(vec![other]),
-            }
+    /// Replace the selected alternatives with a choice between their shared ends.
+    fn apply(self, rules: &mut Vec<Matcher>) {
+        let Self {
+            indices,
+            prefix,
+            suffix,
+        } = self;
+        let mut core = Vec::with_capacity(indices.len());
+        // Indices were collected in order. Removing from the back keeps the
+        // remaining indices valid even as swap_remove moves other rules.
+        let mut sequences = indices
+            .into_iter()
+            .rev()
+            .map(|i| match rules.swap_remove(i) {
+                Matcher::Sequence(items) => items,
+                _ => unreachable!("only sequences are grouped"),
+            });
+
+        // Keep one copy of the shared ends and move the middles into the choice.
+        let mut merged = sequences.next().unwrap();
+        let middle = merged.drain(prefix..merged.len() - suffix);
+        core.push(Matcher::Sequence(middle.collect()));
+        for mut items in sequences {
+            items.truncate(items.len() - suffix);
+            items.drain(..prefix);
+            core.push(Matcher::Sequence(items));
         }
-        // With every iteration, the best available candidate gets folded.
-        // Repeat until there is nothing we can do at all.
-        while let Some((indices, new_seq)) = Self::mostcommontails_core(inp) {
-            indices
-                .into_iter()
-                .for_each(|idx| drop(inp.swap_remove(idx)));
-            inp.push(new_seq);
+        // Restore the input order for recursive folding. Only sort the result.
+        core.reverse();
+        FoldCommonTails::fold(&mut core);
+        core.sort();
+        merged.insert(prefix, Matcher::Choice(core));
+
+        // Further folds compare these items structurally.
+        let mut rule = Matcher::Sequence(merged);
+        Normalizer.visit(&mut rule);
+        rules.push(rule);
+    }
+}
+
+/// Fold common prefixes and suffixes in a `Matcher::Choice`.
+struct FoldCommonTails;
+
+impl FoldCommonTails {
+    fn fold(rules: &mut Vec<Matcher>) {
+        while let Some(fold) = Fold::best(rules) {
+            fold.apply(rules);
         }
     }
 }
@@ -696,7 +620,14 @@ impl FoldCommonTails {
 impl TransformVisitor for FoldCommonTails {
     fn visit(&mut self, m: &mut Matcher) {
         if let Matcher::Choice(rules) = m {
-            Self::mostcommontails(rules);
+            // Single items can also share an end with a longer sequence.
+            // A subsequent normalization removes the sequence wrappers.
+            for rule in rules.iter_mut() {
+                if !matches!(rule, Matcher::Sequence(_)) {
+                    *rule = Matcher::Sequence(vec![std::mem::replace(rule, Matcher::Empty)]);
+                }
+            }
+            Self::fold(rules);
         }
         self.visit_children(m);
     }
@@ -706,6 +637,54 @@ impl TransformVisitor for FoldCommonTails {
 mod tests {
 
     use super::*;
+
+    fn sequence(s: &str) -> Matcher {
+        Matcher::Sequence(s.chars().map(|c| Matcher::Literal(c.to_string())).collect())
+    }
+
+    #[test]
+    fn fold_prefers_prefix_over_longer_suffix_for_equal_group_sizes() {
+        let mut mr = MacroRules {
+            name: "Test".to_owned(),
+            rules: Matcher::Choice(vec![sequence("ABX"), sequence("CBX"), sequence("AD")]),
+        };
+        mr.foldcommontails();
+        // Check the sequence wrappers before the caller normalizes the tree.
+        assert_eq!(
+            mr.rules,
+            Matcher::Choice(vec![
+                sequence("CBX"),
+                Matcher::Sequence(vec![
+                    Matcher::Literal("A".to_owned()),
+                    Matcher::Choice(vec![sequence("BX"), sequence("D")]),
+                ]),
+            ])
+        );
+    }
+
+    #[test]
+    fn fold_prefix_can_consume_an_entire_rule() {
+        let mut mr = MacroRules {
+            name: "Test".to_owned(),
+            rules: Matcher::Choice(vec![sequence("AXA"), sequence("AYA"), sequence("A")]),
+        };
+        mr.foldcommontails();
+        mr.normalize();
+        // The trailing A belongs inside the optional part of A [(X | Y) A].
+        assert_eq!(
+            mr.rules,
+            Matcher::Sequence(vec![
+                Matcher::Literal("A".to_owned()),
+                Matcher::Optional(Box::new(Matcher::Sequence(vec![
+                    Matcher::Choice(vec![
+                        Matcher::Literal("X".to_owned()),
+                        Matcher::Literal("Y".to_owned()),
+                    ]),
+                    Matcher::Literal("A".to_owned()),
+                ]))),
+            ])
+        );
+    }
 
     #[test]
     fn fold_simple() {
