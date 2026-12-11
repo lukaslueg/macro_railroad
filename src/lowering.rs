@@ -495,22 +495,36 @@ impl TransformVisitor for InternalMacroRemover {
 
 /// A group of alternatives in a choice and the lengths of their shared ends.
 struct Fold {
-    /// At least two sequences, in ascending index order.
+    /// At least two alternatives, in ascending index order.
     indices: Vec<usize>,
     prefix: usize,
     suffix: usize,
 }
 
 impl Fold {
+    fn items(rule: &Matcher) -> &[Matcher] {
+        match rule {
+            Matcher::Sequence(items) => items,
+            item => std::slice::from_ref(item),
+        }
+    }
+
     /// Pick the largest group sharing a first or last item, preferring prefixes
     /// on ties. Only then compare the total length of the two shared ends.
     fn best(rules: &[Matcher]) -> Option<Self> {
+        // Normalization has already removed duplicate single items.
+        if !rules
+            .iter()
+            .any(|rule| matches!(rule, Matcher::Sequence(_)))
+        {
+            return None;
+        }
+
         let mut prefixes = BTreeMap::<_, Vec<usize>>::new();
         let mut suffixes = BTreeMap::<_, Vec<usize>>::new();
         for (i, rule) in rules.iter().enumerate() {
-            if let Matcher::Sequence(items) = rule
-                && let (Some(first), Some(last)) = (items.first(), items.last())
-            {
+            let items = Self::items(rule);
+            if let (Some(first), Some(last)) = (items.first(), items.last()) {
                 prefixes.entry(first).or_default().push(i);
                 suffixes.entry(last).or_default().push(i);
             }
@@ -536,10 +550,7 @@ impl Fold {
     }
 
     fn measure(rules: &[Matcher], indices: Vec<usize>) -> Self {
-        let mut sequences = indices.iter().map(|&i| match &rules[i] {
-            Matcher::Sequence(items) => items.as_slice(),
-            _ => unreachable!("only sequences are grouped"),
-        });
+        let mut sequences = indices.iter().map(|&i| Self::items(&rules[i]));
         let first = sequences.next().unwrap();
         let prefix = sequences
             .clone()
@@ -576,22 +587,26 @@ impl Fold {
         let mut core = Vec::with_capacity(indices.len());
         // Indices were collected in order. Removing from the back keeps the
         // remaining indices valid even as swap_remove moves other rules.
-        let mut sequences = indices
-            .into_iter()
-            .rev()
-            .map(|i| match rules.swap_remove(i) {
-                Matcher::Sequence(items) => items,
-                _ => unreachable!("only sequences are grouped"),
-            });
+        let mut selected = indices.into_iter().rev().map(|i| rules.swap_remove(i));
 
         // Keep one copy of the shared ends and move the middles into the choice.
-        let mut merged = sequences.next().unwrap();
+        let mut merged = match selected.next().unwrap() {
+            Matcher::Sequence(items) => items,
+            item => vec![item],
+        };
         let middle = merged.drain(prefix..merged.len() - suffix);
         core.push(Matcher::Sequence(middle.collect()));
-        for mut items in sequences {
-            items.truncate(items.len() - suffix);
-            items.drain(..prefix);
-            core.push(Matcher::Sequence(items));
+        for rule in selected {
+            let middle = match rule {
+                Matcher::Sequence(mut items) => {
+                    items.truncate(items.len() - suffix);
+                    items.drain(..prefix);
+                    items
+                }
+                // A shared end consumes a single item completely.
+                _ => Vec::new(),
+            };
+            core.push(Matcher::Sequence(middle));
         }
         // Restore the input order for recursive folding. Only sort the result.
         core.reverse();
@@ -620,13 +635,6 @@ impl FoldCommonTails {
 impl TransformVisitor for FoldCommonTails {
     fn visit(&mut self, m: &mut Matcher) {
         if let Matcher::Choice(rules) = m {
-            // Single items can also share an end with a longer sequence.
-            // A subsequent normalization removes the sequence wrappers.
-            for rule in rules.iter_mut() {
-                if !matches!(rule, Matcher::Sequence(_)) {
-                    *rule = Matcher::Sequence(vec![std::mem::replace(rule, Matcher::Empty)]);
-                }
-            }
             Self::fold(rules);
         }
         self.visit_children(m);
@@ -643,20 +651,51 @@ mod tests {
     }
 
     #[test]
+    fn fold_leaves_single_items_unwrapped() {
+        let rules = Matcher::Choice(vec![
+            Matcher::Literal("B".to_owned()),
+            Matcher::Literal("A".to_owned()),
+            Matcher::InternalMacroHint,
+        ]);
+        let mut mr = MacroRules {
+            name: "Test".to_owned(),
+            rules: rules.clone(),
+        };
+        mr.foldcommontails();
+        assert_eq!(mr.rules, rules);
+    }
+
+    #[test]
+    fn fold_single_item_as_suffix() {
+        let mut mr = MacroRules {
+            name: "Test".to_owned(),
+            rules: Matcher::Choice(vec![sequence("AB"), Matcher::Literal("B".to_owned())]),
+        };
+        mr.foldcommontails();
+        mr.normalize();
+        assert_eq!(
+            mr.rules,
+            Matcher::Sequence(vec![
+                Matcher::Optional(Box::new(Matcher::Literal("A".to_owned()))),
+                Matcher::Literal("B".to_owned()),
+            ])
+        );
+    }
+
+    #[test]
     fn fold_prefers_prefix_over_longer_suffix_for_equal_group_sizes() {
         let mut mr = MacroRules {
             name: "Test".to_owned(),
             rules: Matcher::Choice(vec![sequence("ABX"), sequence("CBX"), sequence("AD")]),
         };
         mr.foldcommontails();
-        // Check the sequence wrappers before the caller normalizes the tree.
         assert_eq!(
             mr.rules,
             Matcher::Choice(vec![
                 sequence("CBX"),
                 Matcher::Sequence(vec![
                     Matcher::Literal("A".to_owned()),
-                    Matcher::Choice(vec![sequence("BX"), sequence("D")]),
+                    Matcher::Choice(vec![sequence("BX"), Matcher::Literal("D".to_owned())]),
                 ]),
             ])
         );
