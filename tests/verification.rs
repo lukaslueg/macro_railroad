@@ -1,8 +1,7 @@
-/// Verify the SVGs for some macros against W3C's DTD to ensure that we always
-/// generate valid SVG at least according to spec.
-///
-/// This calls out to the `xmllint` tool from libxml2, which may not be available.
-/// The test is therefore ignored by default; use `cargo test -- --ignored`
+//! Check that optimization preserves the language of each macro fixture.
+//! The separate SVG validation tests require `xmllint` and run with
+//! `cargo test --test verification -- --ignored`.
+
 use std::sync::OnceLock;
 
 fn init_verifier() -> &'static railroad_verification::Verifier {
@@ -41,6 +40,17 @@ fn to_diagram(src: &str) -> (String, Vec<(&'static str, String)>) {
 
 macro_rules! verify {
     ($(($testname:ident, $src:expr)),+) => {
+        mod equivalence {
+            mod checker;
+
+            $(
+                #[test]
+                fn $testname() {
+                    checker::check($src);
+                }
+            )+
+        }
+
         $(
             #[test]
             #[ignore]
