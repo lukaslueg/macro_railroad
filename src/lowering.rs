@@ -3,7 +3,7 @@
 //! The representation in this module is more coarse than what the parser provides,
 //! yet has still more information than a diagram-node.
 use crate::parser;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 
 /// A more coarse representation of `parser::MacroRules`.
 #[derive(Clone, Debug, PartialEq)]
@@ -487,6 +487,12 @@ impl TransformVisitor for InternalMacroRemover {
     }
 }
 
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum End<'a> {
+    Prefix(&'a Matcher),
+    Suffix(&'a Matcher),
+}
+
 /// A group of alternatives in a choice and the lengths of their shared ends.
 struct Fold {
     /// At least two alternatives, in ascending index order.
@@ -514,37 +520,38 @@ impl Fold {
             return None;
         }
 
-        let mut prefixes = BTreeMap::<_, Vec<usize>>::new();
-        let mut suffixes = BTreeMap::<_, Vec<usize>>::new();
+        let mut ends = Vec::with_capacity(2 * rules.len());
         for (i, rule) in rules.iter().enumerate() {
             let items = Self::items(rule);
             if let (Some(first), Some(last)) = (items.first(), items.last()) {
-                prefixes.entry(first).or_default().push(i);
-                suffixes.entry(last).or_default().push(i);
+                ends.push((End::Prefix(first), i));
+                ends.push((End::Suffix(last), i));
             }
         }
 
-        let largest_prefix = prefixes.values().map(Vec::len).max()?;
-        let largest_suffix = suffixes.values().map(Vec::len).max()?;
-        let (groups, size) = if largest_prefix >= largest_suffix {
-            (prefixes, largest_prefix)
-        } else {
-            (suffixes, largest_suffix)
-        };
-        if size < 2 {
-            return None;
-        }
-
-        // max_by_key takes the last tie. BTreeMap keeps that order deterministic.
-        groups
-            .into_values()
-            .filter(|indices| indices.len() == size)
-            .map(|indices| Self::measure(rules, indices))
-            .max_by_key(|fold| fold.prefix + fold.suffix)
+        // Sorting by index last keeps each group in the order needed by apply.
+        // On an exact tie max_by_key picks the last (greatest) matching end.
+        ends.sort_unstable();
+        let (group, prefix, suffix) = ends
+            .chunk_by(|a, b| a.0 == b.0)
+            .filter(|group| group.len() > 1)
+            .map(|group| {
+                let (prefix, suffix) = Self::measure(rules, group);
+                (group, prefix, suffix)
+            })
+            .max_by_key(|(group, prefix, suffix)| {
+                let is_prefix = matches!(group[0].0, End::Prefix(_));
+                (group.len(), is_prefix, prefix + suffix)
+            })?;
+        Some(Self {
+            indices: group.iter().map(|&(_, i)| i).collect(),
+            prefix,
+            suffix,
+        })
     }
 
-    fn measure(rules: &[Matcher], indices: Vec<usize>) -> Self {
-        let mut sequences = indices.iter().map(|&i| Self::items(&rules[i]));
+    fn measure(rules: &[Matcher], group: &[(End<'_>, usize)]) -> (usize, usize) {
+        let mut sequences = group.iter().map(|&(_, i)| Self::items(&rules[i]));
         let first = sequences.next().unwrap();
         let prefix = sequences
             .clone()
@@ -564,11 +571,7 @@ impl Fold {
             })
             .min()
             .unwrap();
-        Self {
-            indices,
-            prefix,
-            suffix,
-        }
+        (prefix, suffix)
     }
 
     /// Replace the selected alternatives with a choice between their shared ends.
@@ -641,6 +644,18 @@ mod tests {
 
     fn sequence(s: &str) -> Matcher {
         Matcher::Sequence(s.chars().map(|c| Matcher::Literal(c.to_string())).collect())
+    }
+
+    #[test]
+    fn fold_candidate_ranking() {
+        let selected = |arms: [&str; 4]| Fold::best(&arms.map(sequence)).unwrap().indices;
+
+        // A larger suffix group beats a smaller prefix group.
+        assert_eq!(selected(["AX", "AY", "BX", "CX"]), [0, 2, 3]);
+        // Among equally large prefix groups, prefer the longer shared ends.
+        assert_eq!(selected(["ZA", "ABX", "ZB", "ABY"]), [1, 3]);
+        // An exact tie picks the greatest key, retaining ascending indices.
+        assert_eq!(selected(["BY", "AX", "BW", "AV"]), [0, 2]);
     }
 
     #[test]
