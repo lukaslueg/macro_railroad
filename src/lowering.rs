@@ -40,8 +40,8 @@ impl MacroRules {
 
     /// Simplify the tree and give each choice a canonical order.
     ///
-    /// Alternatives are sorted and deduplicated. Items in a sequence retain
-    /// their original order.
+    /// Nested choices are flattened and their alternatives are sorted and
+    /// deduplicated. Items in a sequence retain their original order.
     pub fn normalize(&mut self) {
         self.accept_mut(&mut Normalizer);
     }
@@ -391,6 +391,19 @@ impl Normalizer {
         }) {
             m.remove(idx);
             return Some(Matcher::Choice(std::mem::take(m)));
+        }
+
+        // Check for redundant Repeat content first, since it can itself be
+        // a Choice. The next rewrite sorts and deduplicates the combined arms.
+        if m.iter().any(|e| matches!(e, Matcher::Choice(_))) {
+            let mut flat = Vec::with_capacity(m.len());
+            for arm in std::mem::take(m) {
+                match arm {
+                    Matcher::Choice(arms) => flat.extend(arms),
+                    other => flat.push(other),
+                }
+            }
+            return Some(Matcher::Choice(flat));
         }
 
         None
@@ -766,6 +779,47 @@ mod tests {
     }
 
     #[test]
+    fn fold_flattens_choices_with_a_shared_optional_suffix() {
+        let src = r#"macro_rules! example {
+            (A) => {}; (A X) => {};
+            (B) => {}; (B X) => {};
+            (C $(X)?) => {}; (D $(X)?) => {};
+        }"#;
+        let mut mr = MacroRules::from(parser::parse(src).unwrap());
+        mr.foldcommontails();
+        mr.normalize();
+        assert_eq!(
+            mr.rules,
+            Matcher::Sequence(vec![
+                Matcher::Choice(vec![
+                    Matcher::Literal("A".to_owned()),
+                    Matcher::Literal("B".to_owned()),
+                    Matcher::Literal("C".to_owned()),
+                    Matcher::Literal("D".to_owned()),
+                ]),
+                Matcher::Optional(Box::new(Matcher::Literal("X".to_owned()))),
+            ])
+        );
+    }
+
+    #[test]
+    fn normalize_nested_choices_with_duplicates_and_an_empty_arm() {
+        let mut rules = Matcher::Choice(vec![
+            Matcher::Choice(vec![sequence("BC"), sequence("AB")]),
+            Matcher::Choice(vec![sequence("AB"), sequence("CD"), Matcher::Empty]),
+        ]);
+        Normalizer.visit(&mut rules);
+        assert_eq!(
+            rules,
+            Matcher::Optional(Box::new(Matcher::Choice(vec![
+                sequence("AB"),
+                sequence("BC"),
+                sequence("CD"),
+            ])))
+        );
+    }
+
+    #[test]
     fn normalize_choices_before_deduplicating_parents() {
         let group = |a, b| Matcher::Group(Box::new(Matcher::Choice(vec![a, b])));
         let mut mr = MacroRules {
@@ -921,6 +975,18 @@ mod tests {
                 ]),
             }
         );
+    }
+
+    #[test]
+    fn normalize_repeat_with_choice_content() {
+        let content = Matcher::Choice(vec![sequence("AB"), sequence("CD")]);
+        let repeat = Matcher::Repeat {
+            content: Box::new(content.clone()),
+            separator: None,
+        };
+        let mut rules = Matcher::Choice(vec![content, repeat.clone()]);
+        Normalizer.visit(&mut rules);
+        assert_eq!(rules, repeat);
     }
 
     #[test]
