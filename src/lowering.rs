@@ -38,10 +38,10 @@ impl MacroRules {
         self.accept_mut(&mut Ungrouper);
     }
 
-    /// Transmogrify the tree by removing superfluous elements.
+    /// Simplify the tree and give each choice a canonical order.
     ///
-    /// For example, a `Choice([Sequence([Terminal("Foo"), Empty])])` becomes just
-    /// `Terminal("Foo")`.
+    /// Alternatives are sorted and deduplicated. Items in a sequence retain
+    /// their original order.
     pub fn normalize(&mut self) {
         self.accept_mut(&mut Normalizer);
     }
@@ -83,10 +83,8 @@ impl From<parser::MacroRules> for MacroRules {
 /// Some variants of `parser::Matcher` share the same representation here.
 /// Variants like `Empty` or `Comment` are not produced by `parser::Matcher`
 /// but due to transformations applied in this module.
-// TODO We probably want to implemented `Ord` by ourselves because we can use
-// it to have a visually useful sorting of elements in `::Choice` that way.
-// Also "macro-internal" should alway be placed last/first.
-// The derived implementation gives us at least repeatable sorting.
+// TODO Consider reordering choices for display after optimization, e.g.
+// placing the macro-internal hint last.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
 pub enum Matcher {
     Choice(Vec<Matcher>),
@@ -376,15 +374,11 @@ impl Normalizer {
             return Some(new_m);
         }
 
-        // Duplicates in a Choice can be removed
-        let mut refs = m.iter().enumerate().collect::<Vec<_>>();
-        refs.sort_unstable_by_key(|(_idx, e)| *e);
-        if let Some(idx) = refs.windows(2).rev().find_map(|pair| {
-            let (idx, earlier) = pair[0];
-            (earlier == pair[1].1).then_some(idx)
-        }) {
-            m.remove(idx);
-            return Some(Matcher::Choice(std::mem::take(m)));
+        // Canonical order lets later folds compare choices structurally.
+        m.sort_unstable();
+        m.dedup();
+        if m.len() == 1 {
+            return m.pop();
         }
 
         // Duplicates of a Repeat's content and other elements can be deduplicated in a Choice
@@ -608,10 +602,9 @@ impl Fold {
             };
             core.push(Matcher::Sequence(middle));
         }
-        // Restore the input order for recursive folding. Only sort the result.
+        // Restore the input order for recursive folding.
         core.reverse();
         FoldCommonTails::fold(&mut core);
-        core.sort();
         merged.insert(prefix, Matcher::Choice(core));
 
         // Further folds compare these items structurally.
@@ -653,9 +646,9 @@ mod tests {
     #[test]
     fn fold_leaves_single_items_unwrapped() {
         let rules = Matcher::Choice(vec![
-            Matcher::Literal("B".to_owned()),
-            Matcher::Literal("A".to_owned()),
             Matcher::InternalMacroHint,
+            Matcher::Literal("A".to_owned()),
+            Matcher::Literal("B".to_owned()),
         ]);
         let mut mr = MacroRules {
             name: "Test".to_owned(),
@@ -695,7 +688,7 @@ mod tests {
                 sequence("CBX"),
                 Matcher::Sequence(vec![
                     Matcher::Literal("A".to_owned()),
-                    Matcher::Choice(vec![sequence("BX"), Matcher::Literal("D".to_owned())]),
+                    Matcher::Choice(vec![Matcher::Literal("D".to_owned()), sequence("BX")]),
                 ]),
             ])
         );
@@ -755,6 +748,20 @@ mod tests {
                 Matcher::Literal("C".to_owned()),
             ])
         );
+    }
+
+    #[test]
+    fn normalize_choices_before_deduplicating_parents() {
+        let group = |a, b| Matcher::Group(Box::new(Matcher::Choice(vec![a, b])));
+        let mut mr = MacroRules {
+            name: "Test".to_owned(),
+            rules: Matcher::Choice(vec![
+                group(sequence("BA"), sequence("AB")),
+                group(sequence("AB"), sequence("BA")),
+            ]),
+        };
+        mr.normalize();
+        assert_eq!(mr.rules, group(sequence("AB"), sequence("BA")));
     }
 
     #[test]
