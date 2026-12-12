@@ -96,8 +96,7 @@ fn to_diagram(
     let mut optimized_tree = tree.clone();
     optimized_tree.remove_internal();
     //optimized_tree.ungroup();
-    optimized_tree.foldcommontails();
-    optimized_tree.normalize();
+    optimized_tree.optimize_tree();
     let name = tree.name.clone();
 
     let dia = macro_railroad::diagram::into_diagram(tree, true);

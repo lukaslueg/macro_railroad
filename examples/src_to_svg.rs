@@ -30,10 +30,8 @@ fn main() -> Result<(), io::Error> {
 
     // Convert to intermediate representation
     let mut tree = macro_railroad::lowering::MacroRules::from(macro_rules);
-    // Fold common sections
-    tree.foldcommontails();
-    // Remove cruft left during transformation
-    tree.normalize();
+    // Optimize the matcher tree
+    tree.optimize_tree();
 
     // Generate a diagram with a legend, add the `railroad`- and `macro_railroad`-CSS
     let mut dia = macro_railroad::diagram::into_diagram(tree, true);

@@ -15,10 +15,34 @@ pub struct MacroRules {
 }
 
 impl MacroRules {
+    /// Run the language-preserving optimizations and leave the tree normalized.
+    ///
+    /// Call [`Self::remove_internal`] or [`Self::ungroup`] separately if desired.
+    pub fn optimize_tree(&mut self) {
+        // Factoring can expose another shared end. Each successful rewrite
+        // removes alternatives, so the passes cannot cycle.
+        loop {
+            self.foldcommontails();
+            if !self.factor_optional() {
+                break;
+            }
+        }
+    }
+
     /// Recursively fold common prefixes and suffixes in all rules.
     pub fn foldcommontails(&mut self) {
         self.normalize();
         self.accept_mut(&mut FoldCommonTails);
+    }
+
+    /// Factor optional prefixes and suffixes around choices and normalize the tree.
+    ///
+    /// For example, `X | Y | A (X | Y)` becomes `[A] (X | Y)`. Returns whether
+    /// any optional part was factored, ignoring changes from normalization alone.
+    pub fn factor_optional(&mut self) -> bool {
+        let mut pass = FactorOptional::default();
+        self.accept_mut(&mut pass);
+        pass.changed
     }
 
     /// Replace all rules starting with dunder-literals (e.g. "__impl") with a single comment.
@@ -650,6 +674,72 @@ impl TransformVisitor for FoldCommonTails {
     }
 }
 
+/// Recover a shared choice after normalization flattened one occurrence of it.
+/// For example, `X | Y | A (X | Y)` becomes `[A] (X | Y)`, and likewise for
+/// a shared choice at the start of a sequence.
+#[derive(Default)]
+struct FactorOptional {
+    changed: bool,
+}
+
+impl FactorOptional {
+    /// Consume one complete set of sibling alternatives. A partial match
+    /// would introduce new paths through the diagram.
+    fn factor_once(arms: &mut Vec<Matcher>) -> bool {
+        for (i, arm) in arms.iter().enumerate() {
+            let Matcher::Sequence(items) = arm else {
+                continue;
+            };
+            // Normalized sequences have at least two items.
+            let last = items.len() - 1;
+            for (edge, rest) in [(0, 1..items.len()), (last, 0..last)] {
+                let Matcher::Choice(shared) = &items[edge] else {
+                    continue;
+                };
+                if shared.len() >= arms.len() {
+                    continue;
+                }
+                // Both choices are sorted and deduplicated, so the matched
+                // indices are strictly increasing.
+                let Some(indices) = shared
+                    .iter()
+                    .map(|item| arms.binary_search(item).ok())
+                    .collect::<Option<Vec<_>>>()
+                else {
+                    continue;
+                };
+
+                let Matcher::Sequence(items) = &mut arms[i] else {
+                    unreachable!()
+                };
+                let start = rest.start;
+                let mut optional =
+                    Matcher::Optional(Box::new(Matcher::Sequence(items.drain(rest).collect())));
+                Normalizer.visit(&mut optional);
+                items.insert(start, optional);
+                for index in indices.into_iter().rev() {
+                    arms.swap_remove(index);
+                }
+                return true;
+            }
+        }
+        false
+    }
+}
+
+impl TransformVisitor for FactorOptional {
+    fn visit(&mut self, m: &mut Matcher) {
+        self.visit_children(m);
+        Normalizer::normalize(m);
+        while let Matcher::Choice(arms) = m
+            && Self::factor_once(arms)
+        {
+            self.changed = true;
+            Normalizer::normalize(m);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
 
@@ -657,6 +747,133 @@ mod tests {
 
     fn sequence(s: &str) -> Matcher {
         Matcher::Sequence(s.chars().map(|c| Matcher::Literal(c.to_string())).collect())
+    }
+
+    fn choice(arms: &[&str]) -> Matcher {
+        let mut m = Matcher::Choice(arms.iter().map(|s| sequence(s)).collect());
+        Normalizer.visit(&mut m);
+        m
+    }
+
+    #[test]
+    fn factor_optional_prefix_after_folding() {
+        // The largest group shares AB. Its choice of suffixes also occurs
+        // among the outer arms, interleaved with an unrelated alternative.
+        let mut mr = MacroRules {
+            name: "Test".into(),
+            rules: choice(&["W", "X", "Y", "Z", "ABW", "ABY", "ABZ"]),
+        };
+        mr.foldcommontails();
+        assert!(!mr.any(|m| matches!(m, Matcher::Optional(_))));
+        assert!(mr.factor_optional());
+        assert_eq!(
+            mr.rules,
+            Matcher::Choice(vec![
+                Matcher::Literal("X".into()),
+                Matcher::Sequence(vec![
+                    Matcher::Optional(Box::new(sequence("AB"))),
+                    choice(&["W", "Y", "Z"]),
+                ]),
+            ])
+        );
+    }
+
+    #[test]
+    fn factor_optional_suffix_of_an_existing_choice() {
+        let common = choice(&["A", "B"]);
+        let mut mr = MacroRules {
+            name: "Test".into(),
+            rules: Matcher::Choice(vec![
+                common.clone(),
+                Matcher::Sequence(vec![common.clone(), sequence("XY")]),
+            ]),
+        };
+        assert!(mr.factor_optional());
+        assert_eq!(
+            mr.rules,
+            Matcher::Sequence(vec![common, Matcher::Optional(Box::new(sequence("XY")))])
+        );
+    }
+
+    #[test]
+    fn factor_optional_requires_all_alternatives() {
+        // Making A optional would add Z.
+        let mut mr = MacroRules {
+            name: "Test".into(),
+            rules: choice(&["X", "Y", "AX", "AY", "AZ"]),
+        };
+        mr.foldcommontails();
+        assert!(!mr.factor_optional());
+        assert_eq!(
+            mr.rules,
+            Matcher::Choice(vec![
+                Matcher::Literal("X".into()),
+                Matcher::Literal("Y".into()),
+                Matcher::Sequence(vec![Matcher::Literal("A".into()), choice(&["X", "Y", "Z"])]),
+            ])
+        );
+    }
+
+    #[test]
+    fn optimize_tree_refolds_the_parent_after_factoring() {
+        // (X | Y | A (X | Y)) B | [A] C  ->  [A] ((X | Y) B | C)
+        let mut mr = MacroRules {
+            name: "Test".into(),
+            rules: Matcher::Choice(vec![
+                Matcher::Sequence(vec![
+                    choice(&["X", "Y", "AX", "AY"]),
+                    Matcher::Literal("B".into()),
+                ]),
+                Matcher::Sequence(vec![
+                    Matcher::Optional(Box::new(Matcher::Literal("A".into()))),
+                    Matcher::Literal("C".into()),
+                ]),
+            ]),
+        };
+        // The individual passes leave the newly shared prefix for the caller.
+        let mut separate = mr.clone();
+        separate.foldcommontails();
+        assert!(separate.factor_optional());
+        assert!(matches!(separate.rules, Matcher::Choice(_)));
+
+        mr.optimize_tree();
+        assert_eq!(
+            mr.rules,
+            Matcher::Sequence(vec![
+                Matcher::Optional(Box::new(Matcher::Literal("A".into()))),
+                Matcher::Choice(vec![
+                    Matcher::Literal("C".into()),
+                    Matcher::Sequence(vec![choice(&["X", "Y"]), Matcher::Literal("B".into())]),
+                ]),
+            ])
+        );
+    }
+
+    #[test]
+    fn optimize_tree_factors_inside_a_newly_folded_choice() {
+        // Factoring A exposes the common [A]. Folding it puts X, Y and Z
+        // together, which in turn makes B optional.
+        use Matcher::{Choice, Literal, Optional, Sequence};
+        let xyz = choice(&["X", "Y", "Z"]);
+        let a = Optional(Box::new(Literal("A".into())));
+        let mut mr = MacroRules {
+            name: "Test".into(),
+            rules: Choice(vec![
+                choice(&["X", "Y", "AX", "AY"]),
+                Sequence(vec![
+                    a.clone(),
+                    Choice(vec![
+                        Literal("Z".into()),
+                        Sequence(vec![Literal("B".into()), xyz.clone()]),
+                    ]),
+                ]),
+            ]),
+        };
+        mr.optimize_tree();
+        assert_eq!(
+            mr.rules,
+            Sequence(vec![a, Optional(Box::new(Literal("B".into()))), xyz])
+        );
     }
 
     #[test]

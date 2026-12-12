@@ -28,8 +28,7 @@ fn to_diagram(src: &str) -> (String, Vec<(&'static str, String)>) {
     ));
 
     tree.remove_internal();
-    tree.foldcommontails();
-    tree.normalize();
+    tree.optimize_tree();
     v.push((
         "optimized",
         macro_railroad::diagram::into_diagram(tree, true).to_string(),

@@ -191,6 +191,22 @@ pub(super) fn check(src: &str) {
             compare("foldcommontails", &folded);
             folded.normalize();
             compare("foldcommontails + normalize", &folded);
+
+            let mut factored = original.clone();
+            factored.factor_optional();
+            compare("factor_optional", &factored);
+
+            let mut optimized = original.clone();
+            optimized.optimize_tree();
+            compare("optimize_tree", &optimized);
+
+            let mut renormalized = optimized.clone();
+            renormalized.normalize();
+            assert_eq!(
+                optimized, renormalized,
+                "{}! optimize_tree left unnormalized rules (hide_internal={hide_internal}, ungroup={ungroup})",
+                original.name
+            );
         }
     }
 }

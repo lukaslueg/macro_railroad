@@ -55,10 +55,8 @@
 //! let mut ir: macro_railroad::lowering::MacroRules = parsed.into();
 //! // Remove `__impl`--rules, which we consider macro-internal here.
 //! ir.remove_internal();
-//! // Fold common parts in the macro-syntax, making the diagram easier to understand.
-//! ir.foldcommontails();
-//! // Remove superfluous elements left from parsing and transforming.
-//! ir.normalize();
+//! // Fold shared syntax and factor optional parts.
+//! ir.optimize_tree();
 //!
 //! // Create a diagram, add a legend
 //! let mut dia = macro_railroad::diagram::into_diagram(ir, true);
@@ -94,8 +92,7 @@ pub fn to_diagram(src: &str) -> Result<String> {
 
     // Optimize tree
     tree.remove_internal();
-    tree.foldcommontails();
-    tree.normalize();
+    tree.optimize_tree();
 
     // create a diagram with a legend
     let dia = diagram::into_diagram(tree, true);
