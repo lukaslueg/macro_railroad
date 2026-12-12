@@ -524,6 +524,8 @@ impl TransformVisitor for InternalMacroRemover {
     }
 }
 
+mod sharing;
+
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum End<'a> {
     Prefix(&'a Matcher),
@@ -546,8 +548,8 @@ impl Fold {
         }
     }
 
-    /// Pick the largest group sharing a first or last item, preferring prefixes
-    /// on ties. Only then compare the total length of the two shared ends.
+    /// Only groups sharing a first or last item are candidates. Deeper
+    /// common paths inform the choice without introducing additional folds.
     fn best(rules: &[Matcher]) -> Option<Self> {
         // Normalization has already removed duplicate single items.
         if !rules
@@ -567,19 +569,8 @@ impl Fold {
         }
 
         // Sorting by index last keeps each group in the order needed by apply.
-        // On an exact tie max_by_key picks the last (greatest) matching end.
         ends.sort_unstable();
-        let (group, prefix, suffix) = ends
-            .chunk_by(|a, b| a.0 == b.0)
-            .filter(|group| group.len() > 1)
-            .map(|group| {
-                let (prefix, suffix) = Self::measure(rules, group);
-                (group, prefix, suffix)
-            })
-            .max_by_key(|(group, prefix, suffix)| {
-                let is_prefix = matches!(group[0].0, End::Prefix(_));
-                (group.len(), is_prefix, prefix + suffix)
-            })?;
+        let (group, prefix, suffix) = sharing::select(rules, &ends)?;
         Some(Self {
             indices: group.iter().map(|&(_, i)| i).collect(),
             prefix,
@@ -816,16 +807,16 @@ mod tests {
 
     #[test]
     fn optimize_tree_refolds_the_parent_after_factoring() {
-        // (X | Y | A (X | Y)) B | [A] C  ->  [A] ((X | Y) B | C)
+        // (X | Y | AB (X | Y)) D | [AB] C  ->  [AB] ((X | Y) D | C)
         let mut mr = MacroRules {
             name: "Test".into(),
             rules: Matcher::Choice(vec![
                 Matcher::Sequence(vec![
-                    choice(&["X", "Y", "AX", "AY"]),
-                    Matcher::Literal("B".into()),
+                    choice(&["X", "Y", "ABX", "ABY"]),
+                    Matcher::Literal("D".into()),
                 ]),
                 Matcher::Sequence(vec![
-                    Matcher::Optional(Box::new(Matcher::Literal("A".into()))),
+                    Matcher::Optional(Box::new(sequence("AB"))),
                     Matcher::Literal("C".into()),
                 ]),
             ]),
@@ -840,10 +831,10 @@ mod tests {
         assert_eq!(
             mr.rules,
             Matcher::Sequence(vec![
-                Matcher::Optional(Box::new(Matcher::Literal("A".into()))),
+                Matcher::Optional(Box::new(sequence("AB"))),
                 Matcher::Choice(vec![
                     Matcher::Literal("C".into()),
-                    Matcher::Sequence(vec![choice(&["X", "Y"]), Matcher::Literal("B".into())]),
+                    Matcher::Sequence(vec![choice(&["X", "Y"]), Matcher::Literal("D".into())]),
                 ]),
             ])
         );
@@ -884,6 +875,8 @@ mod tests {
         assert_eq!(selected(["AX", "AY", "BX", "CX"]), [0, 2, 3]);
         // Among equally large prefix groups, prefer the longer shared ends.
         assert_eq!(selected(["ZA", "ABX", "ZB", "ABY"]), [1, 3]);
+        // Prefer a prefix when the size and shared weight also tie.
+        assert_eq!(selected(["AX", "AY", "BX", "CZ"]), [0, 1]);
         // An exact tie picks the greatest key, retaining ascending indices.
         assert_eq!(selected(["BY", "AX", "BW", "AV"]), [0, 2]);
     }
@@ -921,7 +914,7 @@ mod tests {
     }
 
     #[test]
-    fn fold_prefers_prefix_over_longer_suffix_for_equal_group_sizes() {
+    fn fold_prefers_the_heavier_shared_suffix() {
         let mut mr = MacroRules {
             name: "Test".to_owned(),
             rules: Matcher::Choice(vec![sequence("ABX"), sequence("CBX"), sequence("AD")]),
@@ -930,13 +923,50 @@ mod tests {
         assert_eq!(
             mr.rules,
             Matcher::Choice(vec![
-                sequence("CBX"),
+                sequence("AD"),
                 Matcher::Sequence(vec![
-                    Matcher::Literal("A".to_owned()),
-                    Matcher::Choice(vec![Matcher::Literal("D".to_owned()), sequence("BX")]),
+                    choice(&["A", "C"]),
+                    Matcher::Literal("B".to_owned()),
+                    Matcher::Literal("X".to_owned()),
                 ]),
             ])
         );
+    }
+
+    #[test]
+    fn fold_accounts_for_sharing_below_the_first_item() {
+        use Matcher::*;
+        let a = Literal("A".into());
+        let h = Group(Box::new(sequence("DEFG")));
+        let mut rules = [
+            Sequence(vec![a.clone(), h.clone()]),
+            sequence("AY"),
+            sequence("AZ"),
+            Sequence(vec![Literal("Q".into()), h]),
+        ];
+        // AH | AY | AZ | QH. Sharing H costs one extra copy of A.
+        assert_eq!(Fold::best(&rules).unwrap().indices, [0, 3]);
+
+        // AGH | AGY | AZ | QH. Sharing H would now duplicate both A and G.
+        let g = Group(Box::new(sequence("LMNOP")));
+        for rule in &mut rules[..2] {
+            let Sequence(items) = rule else {
+                unreachable!()
+            };
+            items.insert(1, g.clone());
+        }
+        assert_eq!(Fold::best(&rules).unwrap().indices, [0, 1, 2]);
+    }
+
+    #[test]
+    fn fold_counts_fragments_instead_of_intersecting_arms() {
+        // X and Y split A into two fragments, so only one copy of A is
+        // at risk. Folding A would cost a copy of both X and Y.
+        let rules = ["AX", "AMX", "AY", "BX", "CY", "AZ"].map(sequence);
+        assert_eq!(Fold::best(&rules[..5]).unwrap().indices, [0, 1, 3]);
+
+        // AZ leaves a third fragment. The costs now balance, so size wins.
+        assert_eq!(Fold::best(&rules).unwrap().indices, [0, 1, 2, 5]);
     }
 
     #[test]
