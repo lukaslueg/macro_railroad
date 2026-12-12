@@ -4,6 +4,9 @@
 
 use std::sync::OnceLock;
 
+#[path = "equivalence/checker.rs"]
+mod checker;
+
 fn init_verifier() -> &'static railroad_verification::Verifier {
     static VERIFIER: OnceLock<railroad_verification::Verifier> = OnceLock::new();
     VERIFIER.get_or_init(|| railroad_verification::Verifier::new().unwrap())
@@ -40,12 +43,10 @@ fn to_diagram(src: &str) -> (String, Vec<(&'static str, String)>) {
 macro_rules! verify {
     ($(($testname:ident, $src:expr)),+) => {
         mod equivalence {
-            mod checker;
-
             $(
                 #[test]
                 fn $testname() {
-                    checker::check($src);
+                    $crate::checker::check($src);
                 }
             )+
         }
@@ -54,11 +55,11 @@ macro_rules! verify {
             #[test]
             #[ignore]
             fn $testname() {
-                let (name, dias) = to_diagram($src);
+                let (name, dias) = $crate::to_diagram($src);
                 eprintln!("Parsed `{}` as macro '{}'", stringify!($testname), name);
                 for (variant, dia) in dias.into_iter() {
                     eprintln!("Verifying variant `{}`", variant);
-                    if let Err(e) = init_verifier().verify(dia) {
+                    if let Err(e) = $crate::init_verifier().verify(dia) {
                         eprintln!("{:?}", e);
                         panic!("Failed to verifiy `{}`", name);
                     }
@@ -67,6 +68,9 @@ macro_rules! verify {
         )+
     };
 }
+
+#[path = "fixtures/dependencies.rs"]
+mod dependencies;
 
 // All of the following macros have to parse and generate valid SVG.
 // Holy mother of copy&paste, batman!
