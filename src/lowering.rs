@@ -26,7 +26,8 @@ impl MacroRules {
             if self.factor_optional() {
                 continue;
             }
-            if self.merge_groups() {
+            // factor_optional leaves the tree normalized even when it returns false.
+            if self.merge_normalized_groups() {
                 continue;
             }
             // Redistribution may copy groups, but strictly reduces the
@@ -60,6 +61,10 @@ impl MacroRules {
     /// [`Self::foldcommontails`] can share them along with any common content.
     pub fn merge_groups(&mut self) -> bool {
         self.normalize();
+        self.merge_normalized_groups()
+    }
+
+    fn merge_normalized_groups(&mut self) -> bool {
         let mut pass = MergeGroups::default();
         self.accept_mut(&mut pass);
         pass.changed
