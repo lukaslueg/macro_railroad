@@ -26,7 +26,12 @@ impl MacroRules {
             if self.factor_optional() {
                 continue;
             }
-            if !self.merge_groups() {
+            if self.merge_groups() {
+                continue;
+            }
+            // Redistribution may copy groups, but strictly reduces the
+            // leaf count. Retry the other passes on the newly exposed arms.
+            if !self.redistribute() {
                 break;
             }
         }
@@ -56,6 +61,16 @@ impl MacroRules {
     pub fn merge_groups(&mut self) -> bool {
         self.normalize();
         let mut pass = MergeGroups::default();
+        self.accept_mut(&mut pass);
+        pass.changed
+    }
+
+    /// Share a prefix or suffix hidden by a choice or optional at the end
+    /// of an arm. For example, `[A] B | A B C` becomes `B | A B [C]`.
+    ///
+    /// Normalize the tree and return whether any redistribution took place.
+    pub fn redistribute(&mut self) -> bool {
+        let mut pass = Redistribute::default();
         self.accept_mut(&mut pass);
         pass.changed
     }
@@ -555,7 +570,10 @@ impl TransformVisitor for InternalMacroRemover {
     }
 }
 
+mod redistribute;
 mod sharing;
+
+use redistribute::Redistribute;
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum End<'a> {
@@ -835,6 +853,173 @@ mod tests {
 
     fn group(s: &str) -> Matcher {
         Matcher::Group(Box::new(sequence(s)))
+    }
+
+    #[test]
+    fn redistribute_matches_across_an_optional_boundary() {
+        use Matcher::*;
+        // [a] b | abc -> b | ab [c]. Matching only a would break even.
+        let src = "macro_rules! example { ($(a)? b) => {}; (a b c) => {}; }";
+        let mut mr = MacroRules::from(parser::parse(src).unwrap());
+        assert!(mr.redistribute());
+        assert_eq!(
+            mr.rules,
+            Choice(vec![
+                Literal("b".into()),
+                Sequence(vec![
+                    Literal("a".into()),
+                    Literal("b".into()),
+                    Optional(Box::new(Literal("c".into()))),
+                ]),
+            ])
+        );
+        assert!(!mr.redistribute());
+    }
+
+    #[test]
+    fn redistribute_suffix_keeps_unmatched_alternatives_together() {
+        use Matcher::*;
+        // x (yab | z | w) | vab -> x (w | z) | (xy | v) ab
+        let mut mr = MacroRules {
+            name: "Test".into(),
+            rules: Choice(vec![
+                Sequence(vec![Literal("x".into()), choice(&["yab", "z", "w"])]),
+                sequence("vab"),
+            ]),
+        };
+        assert!(mr.redistribute());
+        assert_eq!(
+            mr.rules,
+            Choice(vec![
+                Sequence(vec![
+                    choice(&["xy", "v"]),
+                    Literal("a".into()),
+                    Literal("b".into())
+                ]),
+                Sequence(vec![Literal("x".into()), choice(&["w", "z"])]),
+            ])
+        );
+    }
+
+    #[test]
+    fn redistribute_requires_strict_leaf_savings() {
+        use Matcher::*;
+        // The group is one item, but copying it costs three leaves.
+        for shared in ["ab", "abc"] {
+            let mut mr = MacroRules {
+                name: "Test".into(),
+                rules: Choice(vec![
+                    Sequence(vec![choice(&[shared, "z"]), group("(x)")]),
+                    sequence(shared),
+                ]),
+            };
+            mr.normalize();
+            let original = mr.clone();
+            assert!(!mr.redistribute());
+            assert_eq!(mr, original);
+        }
+    }
+
+    #[test]
+    fn optimize_tree_factors_optional_before_redistributing() {
+        use Matcher::*;
+        // Moving ab into ab [y] would break the complete set ab | c.
+        let src = "macro_rules! example {
+            (a b) => {}; (c) => {}; (p q r s a b) => {}; (p q r s c) => {};
+            ($(a b)? y) => {};
+        }";
+        let mut mr = MacroRules::from(parser::parse(src).unwrap());
+        mr.optimize_tree();
+        assert_eq!(
+            mr.rules,
+            Choice(vec![
+                Sequence(vec![
+                    Optional(Box::new(sequence("ab"))),
+                    Literal("y".into())
+                ]),
+                Sequence(vec![
+                    Optional(Box::new(sequence("pqrs"))),
+                    choice(&["ab", "c"])
+                ]),
+            ])
+        );
+    }
+
+    #[test]
+    fn optimize_tree_merges_groups_before_redistributing() {
+        use Matcher::*;
+        // Sharing (a) would duplicate xy and prevent merging the two groups.
+        let src = "macro_rules! example {
+            ($((a))? x y) => {}; ((a)) => {}; ((d)) => {};
+        }";
+        let mut mr = MacroRules::from(parser::parse(src).unwrap());
+        mr.optimize_tree();
+        assert_eq!(
+            mr.rules,
+            Choice(vec![
+                Group(Box::new(Sequence(vec![
+                    Literal("(".into()),
+                    choice(&["a", "d"]),
+                    Literal(")".into()),
+                ]))),
+                Sequence(vec![
+                    Optional(Box::new(group("(a)"))),
+                    Literal("x".into()),
+                    Literal("y".into()),
+                ]),
+            ])
+        );
+    }
+
+    #[test]
+    fn optimize_tree_factors_optional_after_redistributing() {
+        use Matcher::*;
+        // Sharing qr exposes c, completing the set ab | c.
+        let src = "macro_rules! example {
+            (a b) => {}; (p q r s a b) => {}; (p q r s c) => {};
+            ($(q r)? c) => {}; (q r y) => {};
+        }";
+        let mut mr = MacroRules::from(parser::parse(src).unwrap());
+        mr.optimize_tree();
+        assert_eq!(
+            mr.rules,
+            Choice(vec![
+                Sequence(vec![
+                    Literal("q".into()),
+                    Literal("r".into()),
+                    choice(&["c", "y"])
+                ]),
+                Sequence(vec![
+                    Optional(Box::new(sequence("pqrs"))),
+                    choice(&["ab", "c"])
+                ]),
+            ])
+        );
+    }
+
+    #[test]
+    fn optimize_tree_merges_groups_after_redistributing() {
+        use Matcher::*;
+        // Sharing (abc) exposes a standalone (d) that can merge with (e).
+        let src = "macro_rules! example {
+            ((e)) => {}; ($((a b c))? (d)) => {}; ((a b c) z) => {};
+        }";
+        let mut mr = MacroRules::from(parser::parse(src).unwrap());
+        mr.optimize_tree();
+        assert_eq!(
+            mr.rules,
+            Choice(vec![
+                Group(Box::new(Sequence(vec![
+                    Literal("(".into()),
+                    choice(&["d", "e"]),
+                    Literal(")".into()),
+                ]))),
+                Sequence(vec![
+                    group("(abc)"),
+                    Choice(vec![group("(d)"), Literal("z".into())])
+                ]),
+            ])
+        );
     }
 
     #[test]

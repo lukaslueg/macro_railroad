@@ -200,6 +200,10 @@ pub(super) fn check(src: &str) {
             merged.merge_groups();
             compare("merge_groups", &merged);
 
+            let mut redistributed = original.clone();
+            redistributed.redistribute();
+            compare("redistribute", &redistributed);
+
             let mut optimized = original.clone();
             optimized.optimize_tree();
             compare("optimize_tree", &optimized);
@@ -209,6 +213,14 @@ pub(super) fn check(src: &str) {
             assert_eq!(
                 optimized, renormalized,
                 "{}! optimize_tree left unnormalized rules (hide_internal={hide_internal}, ungroup={ungroup})",
+                original.name
+            );
+
+            let mut again = optimized.clone();
+            again.optimize_tree();
+            assert_eq!(
+                optimized, again,
+                "{}! optimize_tree did not reach a fixed point (hide_internal={hide_internal}, ungroup={ungroup})",
                 original.name
             );
         }

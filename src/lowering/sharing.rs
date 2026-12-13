@@ -5,7 +5,7 @@ use super::{End, Fold, Matcher};
 
 type Group<'a> = &'a [(End<'a>, usize)];
 
-fn weight(item: &Matcher) -> usize {
+pub(super) fn weight(item: &Matcher) -> usize {
     use Matcher::*;
     match item {
         Empty => 0,
