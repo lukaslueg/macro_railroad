@@ -196,6 +196,10 @@ pub(super) fn check(src: &str) {
             factored.factor_optional();
             compare("factor_optional", &factored);
 
+            let mut merged = original.clone();
+            merged.merge_groups();
+            compare("merge_groups", &merged);
+
             let mut optimized = original.clone();
             optimized.optimize_tree();
             compare("optimize_tree", &optimized);

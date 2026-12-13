@@ -19,11 +19,14 @@ impl MacroRules {
     ///
     /// Call [`Self::remove_internal`] or [`Self::ungroup`] separately if desired.
     pub fn optimize_tree(&mut self) {
-        // Factoring can expose another shared end. Each successful rewrite
-        // removes alternatives, so the passes cannot cycle.
         loop {
             self.foldcommontails();
-            if !self.factor_optional() {
+            // Merging groups can hide shared ends or a matching set of
+            // alternatives. Exhaust both opportunities before merging.
+            if self.factor_optional() {
+                continue;
+            }
+            if !self.merge_groups() {
                 break;
             }
         }
@@ -41,6 +44,18 @@ impl MacroRules {
     /// any optional part was factored, ignoring changes from normalization alone.
     pub fn factor_optional(&mut self) -> bool {
         let mut pass = FactorOptional::default();
+        self.accept_mut(&mut pass);
+        pass.changed
+    }
+
+    /// Normalize the tree and merge sibling groups with matching delimiters
+    /// into a single group around a choice. Returns whether any groups were merged.
+    ///
+    /// The delimiters stay inside each alternative so that a subsequent
+    /// [`Self::foldcommontails`] can share them along with any common content.
+    pub fn merge_groups(&mut self) -> bool {
+        self.normalize();
+        let mut pass = MergeGroups::default();
         self.accept_mut(&mut pass);
         pass.changed
     }
@@ -176,15 +191,8 @@ impl From<parser::Matcher> for Matcher {
             parser::Matcher::Lifetime(l) => Matcher::Literal(l.to_string()),
             parser::Matcher::Literal(l) => Matcher::Literal(l.to_string()),
             parser::Matcher::Group { delimiter, content } => {
-                // We actually keep Groups as the parser sees them, representing them
-                // visually as boxed (literally "boxed", like a rectangle of pixels) sequence.
-                // This has two effects, both of which probably desireable:
-                //  * Groups are represented as a visually bound sequence of (nested) elements.
-                //  * The optimizer does not peek into a group but sees it as a whole.
-                //    This means we never tear apart a group while merging common tails.
-                //    While one might consider this correct-ish, it may prevent a *lot*
-                //    of folding if the macro is very large.
-                //  One can use the Ungrouper-Walker to unpack Groups
+                // Folding treats each box as a unit. MergeGroups can share
+                // a box between alternatives with the same delimiters.
                 let mut v = content.into_iter().map(Into::into).collect::<Vec<_>>();
                 if let Some((b, e)) = Matcher::delimiter_to_str(delimiter) {
                     v.insert(0, Matcher::Literal(b.to_owned()));
@@ -731,6 +739,62 @@ impl TransformVisitor for FactorOptional {
     }
 }
 
+/// Move a choice inside a shared group boundary. Each merge removes at
+/// least one Group, and neither folding nor optional factoring creates any.
+#[derive(Default)]
+struct MergeGroups {
+    changed: bool,
+}
+
+impl MergeGroups {
+    fn delimiters(arm: &Matcher) -> Option<(&str, &str)> {
+        use Matcher::*;
+        if let Group(inner) = arm
+            && let Sequence(items) = &**inner
+            && let [Literal(open), .., Literal(close)] = items.as_slice()
+        {
+            Some((open, close))
+        } else {
+            None
+        }
+    }
+}
+
+impl TransformVisitor for MergeGroups {
+    fn visit(&mut self, m: &mut Matcher) {
+        use proc_macro2::Delimiter::{Brace, Bracket, Parenthesis};
+
+        self.visit_children(m);
+        let Matcher::Choice(arms) = m else { return };
+        let original_len = arms.len();
+
+        for pair in [Parenthesis, Bracket, Brace]
+            .into_iter()
+            .filter_map(Matcher::delimiter_to_str)
+        {
+            let matches = |arm: &Matcher| Self::delimiters(arm) == Some(pair);
+            if arms.iter().filter(|arm| matches(arm)).nth(1).is_none() {
+                continue;
+            }
+
+            let alternatives = arms
+                .extract_if(.., |arm| matches(arm))
+                .map(|arm| {
+                    let Matcher::Group(inner) = arm else {
+                        unreachable!()
+                    };
+                    *inner
+                })
+                .collect();
+            arms.push(Matcher::Group(Box::new(Matcher::Choice(alternatives))));
+        }
+        if arms.len() != original_len {
+            self.changed = true;
+            Normalizer::normalize(m);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
 
@@ -744,6 +808,101 @@ mod tests {
         let mut m = Matcher::Choice(arms.iter().map(|s| sequence(s)).collect());
         Normalizer.visit(&mut m);
         m
+    }
+
+    fn group(s: &str) -> Matcher {
+        Matcher::Group(Box::new(sequence(s)))
+    }
+
+    #[test]
+    fn merge_groups_keeps_delimiters_and_unrelated_arms() {
+        use Matcher::*;
+        let src = "macro_rules! example {
+            ((a)) => {}; ([a]) => {}; (other) => {};
+            ((b)) => {}; ({a}) => {}; ([]) => {};
+        }";
+        let mut mr = MacroRules::from(parser::parse(src).unwrap());
+        assert!(mr.merge_groups());
+        assert_eq!(
+            mr.rules,
+            Choice(vec![
+                Group(Box::new(choice(&["(a)", "(b)"]))),
+                Group(Box::new(choice(&["[]", "[a]"]))),
+                group("{a}"),
+                Literal("other".into()),
+            ])
+        );
+        assert!(!mr.merge_groups());
+    }
+
+    #[test]
+    fn optimize_tree_folds_before_merging_groups() {
+        use Matcher::*;
+        // Merging (abc) with (d) first would duplicate (abc).
+        let src = "macro_rules! example {
+            ((a b c)) => {}; ((d)) => {}; ((a b c) x) => {};
+        }";
+        let mut mr = MacroRules::from(parser::parse(src).unwrap());
+        mr.optimize_tree();
+        assert_eq!(
+            mr.rules,
+            Choice(vec![
+                group("(d)"),
+                Sequence(vec![
+                    group("(abc)"),
+                    Optional(Box::new(Literal("x".into())))
+                ]),
+            ])
+        );
+    }
+
+    #[test]
+    fn optimize_tree_factors_optional_before_merging_groups() {
+        use Matcher::*;
+        // Folding exposes (a) | y at the end of the shared prefix. Merging
+        // (a) with (e) would hide the matching outer arm from FactorOptional.
+        let src = "macro_rules! example {
+            ((a)) => {}; ((e)) => {}; (y) => {};
+            (p q r s (a)) => {}; (p q r s y) => {};
+        }";
+        let mut mr = MacroRules::from(parser::parse(src).unwrap());
+        mr.optimize_tree();
+        assert_eq!(
+            mr.rules,
+            Choice(vec![
+                group("(e)"),
+                Sequence(vec![
+                    Optional(Box::new(sequence("pqrs"))),
+                    Choice(vec![group("(a)"), Literal("y".into())]),
+                ]),
+            ])
+        );
+    }
+
+    #[test]
+    fn optimize_tree_refolds_inside_merged_groups() {
+        use Matcher::*;
+        let src = "macro_rules! example {
+            ([(a)]) => {}; ([(b)]) => {}; (other) => {};
+        }";
+        let mut mr = MacroRules::from(parser::parse(src).unwrap());
+        mr.optimize_tree();
+        let inner = Group(Box::new(Sequence(vec![
+            Literal("(".into()),
+            choice(&["a", "b"]),
+            Literal(")".into()),
+        ])));
+        assert_eq!(
+            mr.rules,
+            Choice(vec![
+                Group(Box::new(Sequence(vec![
+                    Literal("[".into()),
+                    inner,
+                    Literal("]".into())
+                ]))),
+                Literal("other".into()),
+            ])
+        );
     }
 
     #[test]
