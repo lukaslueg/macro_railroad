@@ -340,14 +340,37 @@ pub struct Normalizer;
 
 impl Normalizer {
     fn normalize_optional(m: &mut Matcher) -> Option<Matcher> {
-        // A nested Optional can be unnested
-        if matches!(m, Matcher::Optional(_)) {
-            Some(std::mem::replace(m, Matcher::Empty))
-        } else if matches!(m, Matcher::Empty) {
-            Some(Matcher::Empty)
-        } else {
-            None
+        match m {
+            Matcher::Optional(_) | Matcher::Empty => Some(std::mem::replace(m, Matcher::Empty)),
+            Matcher::Choice(arms) => {
+                let [left, right] = arms.as_mut_slice() else {
+                    return None;
+                };
+                Self::independent_optionals(left, right)
+                    .or_else(|| Self::independent_optionals(right, left))
+            }
+            _ => None,
         }
+    }
+
+    // Both [A [B] | B] and [[A] B | A] accept exactly the combinations
+    // of [A] [B]. Keep the rest of the sequence optional as a whole.
+    fn independent_optionals(arm: &mut Matcher, other: &Matcher) -> Option<Matcher> {
+        use Matcher::*;
+        let Sequence(items) = arm else { return None };
+        let edge = match items.as_slice() {
+            [Optional(inner), ..] if **inner == *other => 0,
+            [.., Optional(inner)] if **inner == *other => items.len() - 1,
+            _ => return None,
+        };
+        let shared = items.remove(edge);
+        let mut rest = Optional(Box::new(Sequence(std::mem::take(items))));
+        Normalizer.visit(&mut rest);
+        Some(Sequence(if edge == 0 {
+            vec![shared, rest]
+        } else {
+            vec![rest, shared]
+        }))
     }
 
     fn normalize_sequence(m: &mut Vec<Matcher>) -> Option<Matcher> {
@@ -1284,6 +1307,58 @@ mod tests {
                 rules: Matcher::Empty,
             }
         );
+    }
+
+    #[test]
+    fn normalize_independent_optionals() {
+        use Matcher::*;
+        let expected = Sequence(vec![
+            Optional(Box::new(sequence("AB"))),
+            Optional(Box::new(sequence("XY"))),
+        ]);
+        for src in [
+            "macro_rules! example { (A B $(X Y)?) => {}; (X Y) => {}; () => {}; }",
+            "macro_rules! example { (A B) => {}; ($(A B)? X Y) => {}; () => {}; }",
+        ] {
+            let mut mr = MacroRules::from(parser::parse(src).unwrap());
+            mr.normalize();
+            assert_eq!(mr.rules, expected);
+        }
+    }
+
+    #[test]
+    fn normalize_independent_optionals_with_an_already_optional_remainder() {
+        use Matcher::*;
+        let src = "macro_rules! example { ($(A)? $(B)?) => {}; ($(A)?) => {}; }";
+        let mut mr = MacroRules::from(parser::parse(src).unwrap());
+        mr.normalize();
+        assert_eq!(
+            mr.rules,
+            Sequence(vec![
+                Optional(Box::new(Literal("A".into()))),
+                Optional(Box::new(Literal("B".into()))),
+            ])
+        );
+    }
+
+    #[test]
+    fn normalize_preserves_dependent_alternatives() {
+        use Matcher::*;
+        let a = || Literal("A".into());
+        let b = || Literal("B".into());
+        let c = || Literal("C".into());
+        let optional = |m| Optional(Box::new(m));
+        let arm = || Sequence(vec![a(), optional(b())]);
+        for original in [
+            Choice(vec![b(), arm()]),
+            optional(Choice(vec![c(), arm()])),
+            optional(Choice(vec![b(), c(), arm()])),
+            optional(Choice(vec![b(), Sequence(vec![a(), optional(b()), c()])])),
+        ] {
+            let mut normalized = original.clone();
+            Normalizer.visit(&mut normalized);
+            assert_eq!(normalized, original);
+        }
     }
 
     #[test]
