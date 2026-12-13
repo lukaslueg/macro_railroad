@@ -189,8 +189,23 @@ pub(super) fn check(src: &str) {
             let mut folded = original.clone();
             folded.foldcommontails();
             compare("foldcommontails", &folded);
-            folded.normalize();
-            compare("foldcommontails + normalize", &folded);
+            let mut again = folded.clone();
+            again.normalize();
+            assert_eq!(
+                folded, again,
+                "{}! foldcommontails left unnormalized rules (hide_internal={hide_internal}, ungroup={ungroup})",
+                original.name
+            );
+            again.foldcommontails();
+            assert_eq!(
+                folded, again,
+                "{}! foldcommontails did not reach a fixed point (hide_internal={hide_internal}, ungroup={ungroup})",
+                original.name
+            );
+
+            // Folding creates nested choices that redistribution can act on.
+            folded.redistribute();
+            compare("foldcommontails + redistribute", &folded);
 
             let mut factored = original.clone();
             factored.factor_optional();

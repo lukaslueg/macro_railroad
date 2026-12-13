@@ -93,7 +93,8 @@ impl Redistribute {
                 let mut arm = Sequence(exposed);
                 Normalizer::normalize(&mut arm);
                 arms.push(arm);
-                fold.apply(arms);
+                let merged = fold.apply(arms);
+                arms.push(merged);
                 return true;
             }
         }

@@ -37,7 +37,7 @@ impl MacroRules {
         }
     }
 
-    /// Recursively fold common prefixes and suffixes in all rules.
+    /// Recursively fold common prefixes and suffixes and leave the tree normalized.
     pub fn foldcommontails(&mut self) {
         self.normalize();
         self.accept_mut(&mut FoldCommonTails);
@@ -600,7 +600,7 @@ impl Fold {
     /// Only groups sharing a first or last item are candidates. Deeper
     /// common paths inform the choice without introducing additional folds.
     fn best(rules: &[Matcher]) -> Option<Self> {
-        // Normalization has already removed duplicate single items.
+        // Normalization handles duplicates among single items.
         if !rules
             .iter()
             .any(|rule| matches!(rule, Matcher::Sequence(_)))
@@ -651,8 +651,9 @@ impl Fold {
         (prefix, suffix)
     }
 
-    /// Replace the selected alternatives with a choice between their shared ends.
-    fn apply(self, rules: &mut Vec<Matcher>) {
+    /// Remove the selected alternatives and return their merged arm.
+    /// The caller decides when to fold or normalize the new choice.
+    fn apply(self, rules: &mut Vec<Matcher>) -> Matcher {
         let Self {
             indices,
             prefix,
@@ -682,35 +683,36 @@ impl Fold {
             };
             core.push(Matcher::Sequence(middle));
         }
-        // Restore the input order for recursive folding.
+        // Restore the input order after removing the arms in reverse.
         core.reverse();
-        FoldCommonTails::fold(&mut core);
         merged.insert(prefix, Matcher::Choice(core));
-
-        // Further folds compare these items structurally.
-        let mut rule = Matcher::Sequence(merged);
-        Normalizer.visit(&mut rule);
-        rules.push(rule);
+        Matcher::Sequence(merged)
     }
 }
 
 /// Fold common prefixes and suffixes in a `Matcher::Choice`.
 struct FoldCommonTails;
 
-impl FoldCommonTails {
-    fn fold(rules: &mut Vec<Matcher>) {
-        while let Some(fold) = Fold::best(rules) {
-            fold.apply(rules);
-        }
-    }
-}
-
 impl TransformVisitor for FoldCommonTails {
     fn visit(&mut self, m: &mut Matcher) {
-        if let Matcher::Choice(rules) = m {
-            Self::fold(rules);
-        }
         self.visit_children(m);
+        loop {
+            // Fold first. Normalizing a new choice can unwrap a shared Optional.
+            if let Matcher::Choice(arms) = m
+                && let Some(fold) = Fold::best(arms)
+            {
+                let mut merged = fold.apply(arms);
+                self.visit(&mut merged);
+                arms.push(merged);
+            } else if let Some(next) = Normalizer::rewrite_once(m) {
+                // A rewrite can expose a fold inside a new child, e.g. [a] | ab
+                // becomes [a | ab]. Finish that child before retrying the parent.
+                *m = next;
+                self.visit_children(m);
+            } else {
+                return;
+            }
+        }
     }
 }
 
@@ -874,6 +876,40 @@ mod tests {
             ])
         );
         assert!(!mr.redistribute());
+    }
+
+    #[test]
+    fn redistribute_leaves_the_opposite_end_for_folding() {
+        use Matcher::*;
+        // [ab] x | ab yx -> x | ab (x | yx). Only the prefix was selected.
+        let src = "macro_rules! example { ($(a b)? x) => {}; (a b y x) => {}; }";
+        let mut mr = MacroRules::from(parser::parse(src).unwrap());
+        assert!(mr.redistribute());
+        assert_eq!(
+            mr.rules,
+            Choice(vec![
+                Literal("x".into()),
+                Sequence(vec![
+                    Literal("a".into()),
+                    Literal("b".into()),
+                    choice(&["x", "yx"])
+                ]),
+            ])
+        );
+        assert!(!mr.redistribute());
+
+        mr.foldcommontails();
+        assert_eq!(
+            mr.rules,
+            Sequence(vec![
+                Optional(Box::new(Sequence(vec![
+                    Literal("a".into()),
+                    Literal("b".into()),
+                    Optional(Box::new(Literal("y".into()))),
+                ]))),
+                Literal("x".into()),
+            ])
+        );
     }
 
     #[test]
@@ -1281,6 +1317,52 @@ mod tests {
     }
 
     #[test]
+    fn fold_exposes_a_shared_suffix_after_normalizing_the_core() {
+        use Matcher::*;
+        // Normalizing [a] | ab exposes a | ab. Folding that choice reveals
+        // the same optional suffix as in the q arm.
+        let src = "macro_rules! example {
+            (p $(a)?) => {}; (p a b) => {}; (q $(a $(b)?)?) => {};
+        }";
+        let mut mr = MacroRules::from(parser::parse(src).unwrap());
+        let expected = Sequence(vec![
+            choice(&["p", "q"]),
+            Optional(Box::new(Sequence(vec![
+                Literal("a".into()),
+                Optional(Box::new(Literal("b".into()))),
+            ]))),
+        ]);
+        mr.foldcommontails();
+        assert_eq!(mr.rules, expected);
+        mr.foldcommontails();
+        assert_eq!(mr.rules, expected);
+    }
+
+    #[test]
+    fn fold_shares_an_optional_before_normalizing_the_core() {
+        use Matcher::*;
+        // Unwrapping [a] in [a] | [a] b | c would hide the common prefix.
+        let src = "macro_rules! example {
+            (p $(a)?) => {}; (p $(a)? b) => {}; (p c) => {};
+        }";
+        let mut mr = MacroRules::from(parser::parse(src).unwrap());
+        mr.foldcommontails();
+        assert_eq!(
+            mr.rules,
+            Sequence(vec![
+                Literal("p".into()),
+                Choice(vec![
+                    Literal("c".into()),
+                    Sequence(vec![
+                        Optional(Box::new(Literal("a".into()))),
+                        Optional(Box::new(Literal("b".into()))),
+                    ]),
+                ]),
+            ])
+        );
+    }
+
+    #[test]
     fn fold_prefers_the_heavier_shared_suffix() {
         let mut mr = MacroRules {
             name: "Test".to_owned(),
@@ -1290,12 +1372,12 @@ mod tests {
         assert_eq!(
             mr.rules,
             Matcher::Choice(vec![
-                sequence("AD"),
                 Matcher::Sequence(vec![
                     choice(&["A", "C"]),
                     Matcher::Literal("B".to_owned()),
                     Matcher::Literal("X".to_owned()),
                 ]),
+                sequence("AD"),
             ])
         );
     }
