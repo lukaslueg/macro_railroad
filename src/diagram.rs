@@ -287,6 +287,66 @@ fn fragment_to_class(f: &parser::Fragment) -> railroad::AttributeValue {
     }
 }
 
+/// In `[[A] B [C [D]]]`, B is the core. Follow nested optionals at
+/// either end, keeping each intervening run together as a single step.
+fn into_optional(mut core: lowering::Matcher) -> Box<dyn railroad::Node> {
+    use lowering::Matcher::{self, Optional, Sequence};
+
+    fn step(mut m: Matcher) -> Box<dyn railroad::Node> {
+        if let Sequence(items) = &mut m
+            && items.len() == 1
+        {
+            m = items.pop().unwrap();
+        }
+        into_primitive(m)
+    }
+
+    enum Edge {
+        Leading,
+        Trailing,
+    }
+
+    fn steps(core: &mut Matcher, edge: Edge) -> Vec<Box<dyn railroad::Node>> {
+        let take = |m: &mut Matcher| {
+            let Sequence(items) = m else { return None };
+            let index = match (&edge, items.as_slice()) {
+                (Edge::Leading, [Optional(_), _, ..]) => 0,
+                (Edge::Trailing, [.., _, Optional(_)]) => items.len() - 1,
+                _ => return None,
+            };
+            let Optional(inner) = items.remove(index) else {
+                unreachable!()
+            };
+            Some(*inner)
+        };
+
+        // Take just one sibling from the core. In [[A] [B] C], B can
+        // still be skipped independently of A.
+        let mut next = take(core);
+        let mut result = Vec::new();
+        while let Some(mut body) = next {
+            next = take(&mut body);
+            result.push(step(body));
+        }
+        if matches!(edge, Edge::Leading) {
+            result.reverse();
+        }
+        result
+    }
+
+    // Two independent optionals leave no middle step for the bypass.
+    if let Sequence(items) = &core
+        && !matches!(items.as_slice(), [Optional(_), Optional(_)])
+    {
+        let leading = steps(&mut core, Edge::Leading);
+        let trailing = steps(&mut core, Edge::Trailing);
+        if !leading.is_empty() || !trailing.is_empty() {
+            return Box::new(railroad::Bypass::new_around(leading, step(core), trailing));
+        }
+    }
+    Box::new(railroad::Optional::new(into_primitive(core)))
+}
+
 /// Convert a Matcher into a diagram-element.
 fn into_primitive(m: lowering::Matcher) -> Box<dyn railroad::Node> {
     match m {
@@ -298,7 +358,7 @@ fn into_primitive(m: lowering::Matcher) -> Box<dyn railroad::Node> {
             "Macro-internal rules omitted".to_owned(),
         )),
         lowering::Matcher::Comment(s) => Box::new(railroad::Comment::new(s)),
-        lowering::Matcher::Optional(o) => Box::new(railroad::Optional::new(into_primitive(*o))),
+        lowering::Matcher::Optional(o) => into_optional(*o),
         lowering::Matcher::Choice(s) if s.is_empty() => Box::new(railroad::Empty),
         lowering::Matcher::Choice(s) => {
             /// Maximum number of rows per column
@@ -331,5 +391,58 @@ fn into_primitive(m: lowering::Matcher) -> Box<dyn railroad::Node> {
             inner: railroad::NonTerminal::new(name),
             class: fragment_to_class(&fragment),
         }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use railroad::{Bypass, Diagram, Node};
+
+    fn pattern(src: &str) -> Box<dyn Node> {
+        let src = format!("macro_rules! example {{ ({src}) => {{}} }}");
+        let mut tree = lowering::MacroRules::from(parser::parse(&src).unwrap());
+        tree.normalize();
+        into_primitive(tree.rules)
+    }
+
+    fn assert_layout(src: &str, expected: impl Node) {
+        assert_eq!(
+            Diagram::new(pattern(src)).to_string(),
+            Diagram::new(expected).to_string()
+        );
+    }
+
+    #[test]
+    fn bypass_preserves_step_order_and_punctuation() {
+        let expected = Bypass::new_around(
+            vec![pattern("a"), pattern("b")],
+            pattern("c"),
+            vec![pattern(", d"), pattern(", e")],
+        );
+        assert_layout("$( $($(a)? b)? c $(, d $(, e)?)? )?", expected);
+    }
+
+    #[test]
+    fn bypass_keeps_independent_optionals_in_the_core() {
+        // A trailing comma requires the first item, even if the loop is skipped.
+        assert_layout(
+            "$(first $(, rest)* $(,)?)?",
+            Bypass::new_prefix(pattern("first $(, rest)*"), vec![pattern(",")]),
+        );
+
+        // Either or both of a and b may precede c.
+        assert_layout(
+            "$($(a)? $(b)? c)?",
+            Bypass::new_suffix(vec![pattern("a")], pattern("$(b)? c")),
+        );
+    }
+
+    #[test]
+    fn independent_optionals_without_a_core_stay_separate() {
+        assert_layout(
+            "$($(a)? $(b)?)?",
+            railroad::Optional::new(pattern("$(a)? $(b)?")),
+        );
     }
 }
