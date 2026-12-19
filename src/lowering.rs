@@ -3,7 +3,9 @@
 //! The representation in this module is more coarse than what the parser provides,
 //! yet has still more information than a diagram-node.
 use crate::parser;
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::hash::{Hash, Hasher};
 
 /// A more coarse representation of `parser::MacroRules`.
 #[derive(Clone, Debug, PartialEq)]
@@ -15,7 +17,7 @@ pub struct MacroRules {
 }
 
 impl MacroRules {
-    /// Recursivly fold common prefixes and suffixes in all rules
+    /// Recursively fold common prefixes and suffixes in all rules.
     pub fn foldcommontails(&mut self) {
         self.normalize();
         self.accept_mut(&mut FoldCommonTails);
@@ -40,8 +42,8 @@ impl MacroRules {
 
     /// Transmogrify the tree by removing superfluous elements.
     ///
-    /// For example, a `Choice([Sequence([Terminal("Foo"), Empty])])` becomes just
-    /// `Terminal("Foo")`.
+    /// For example, `P X | Y | P Y | X` becomes `P? (X | Y)`. The same
+    /// simplification applies to an optional suffix.
     pub fn normalize(&mut self) {
         self.accept_mut(&mut Normalizer);
     }
@@ -83,12 +85,10 @@ impl From<parser::MacroRules> for MacroRules {
 /// Some variants of `parser::Matcher` share the same representation here.
 /// Variants like `Empty` or `Comment` are not produced by `parser::Matcher`
 /// but due to transformations applied in this module.
-// TODO We probably want to implemented `Ord` by ourselves because we can use
-// it to have a visually useful sorting of elements in `::Choice` that way.
-// Also "macro-internal" should alway be placed last/first.
-// The derived implementation gives us at least repeatable sorting.
-#[derive(Clone, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
+#[derive(Clone, Debug)]
 pub enum Matcher {
+    /// Alternatives compare and hash as a multiset. Order is retained for
+    /// rendering and duplicate alternatives count until normalization.
     Choice(Vec<Matcher>),
     Comment(String),
     Empty,
@@ -105,6 +105,117 @@ pub enum Matcher {
         name: String,
         fragment: parser::Fragment,
     },
+}
+
+// Build comparison keys bottom-up so sorting a choice never re-sorts its
+// descendants. Borrow the leaf data and leave the stored alternatives alone.
+#[derive(PartialEq, Eq, PartialOrd, Ord, Hash)]
+enum MatcherKey<'a> {
+    Choice(usize, Vec<Self>),
+    Comment(&'a str),
+    Empty,
+    InternalMacroHint,
+    Group(Box<Self>),
+    Literal(&'a str),
+    Optional(Box<Self>),
+    Sequence(Vec<Self>),
+    Repeat(Box<Self>, Option<&'a str>),
+    NonTerminal(&'a str, &'a parser::Fragment),
+}
+
+impl Matcher {
+    // Keep the variant order used by MatcherKey.
+    fn rank(&self) -> u8 {
+        match self {
+            Self::Choice(_) => 0,
+            Self::Comment(_) => 1,
+            Self::Empty => 2,
+            Self::InternalMacroHint => 3,
+            Self::Group(_) => 4,
+            Self::Literal(_) => 5,
+            Self::Optional(_) => 6,
+            Self::Sequence(_) => 7,
+            Self::Repeat { .. } => 8,
+            Self::NonTerminal { .. } => 9,
+        }
+    }
+
+    fn key(&self) -> MatcherKey<'_> {
+        match self {
+            Self::Choice(items) => {
+                let mut keys: Vec<_> = items.iter().map(Self::key).collect();
+                keys.sort_unstable();
+                MatcherKey::Choice(items.len(), keys)
+            }
+            Self::Comment(text) => MatcherKey::Comment(text),
+            Self::Empty => MatcherKey::Empty,
+            Self::InternalMacroHint => MatcherKey::InternalMacroHint,
+            Self::Group(inner) => MatcherKey::Group(Box::new(inner.key())),
+            Self::Literal(text) => MatcherKey::Literal(text),
+            Self::Optional(inner) => MatcherKey::Optional(Box::new(inner.key())),
+            Self::Sequence(items) => MatcherKey::Sequence(items.iter().map(Self::key).collect()),
+            Self::Repeat { content, separator } => {
+                MatcherKey::Repeat(Box::new(content.key()), separator.as_deref())
+            }
+            Self::NonTerminal { name, fragment } => MatcherKey::NonTerminal(name, fragment),
+        }
+    }
+}
+
+impl PartialEq for Matcher {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other).is_eq()
+    }
+}
+
+impl Eq for Matcher {}
+
+impl PartialOrd for Matcher {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Matcher {
+    fn cmp(&self, other: &Self) -> Ordering {
+        use Matcher::*;
+        match (self, other) {
+            // Compare cardinality first and skip sorting for matching storage order.
+            (Choice(a), Choice(b)) if a.len() != b.len() => a.len().cmp(&b.len()),
+            (Choice(a), Choice(b)) if a == b => Ordering::Equal,
+            (Choice(_), Choice(_)) => self.key().cmp(&other.key()),
+            (Group(a), Group(b)) | (Optional(a), Optional(b)) => a.cmp(b),
+            (Literal(a), Literal(b)) | (Comment(a), Comment(b)) => a.cmp(b),
+            (Sequence(a), Sequence(b)) => a.cmp(b),
+            (
+                Repeat {
+                    content: a,
+                    separator: x,
+                },
+                Repeat {
+                    content: b,
+                    separator: y,
+                },
+            ) => a.cmp(b).then_with(|| x.cmp(y)),
+            (
+                NonTerminal {
+                    name: a,
+                    fragment: x,
+                },
+                NonTerminal {
+                    name: b,
+                    fragment: y,
+                },
+            ) => a.cmp(b).then_with(|| x.cmp(y)),
+            _ => self.rank().cmp(&other.rank()),
+        }
+    }
+}
+
+impl Hash for Matcher {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.key().hash(state);
+    }
 }
 
 impl Matcher {
@@ -342,6 +453,87 @@ impl Normalizer {
         }
     }
 
+    /// Factor an optional block when the alternatives with and without it
+    /// pair up exactly. Treat a singleton as a sequence of length one.
+    fn optional_block(items: &mut Vec<Matcher>) -> Option<Matcher> {
+        fn row(m: &Matcher) -> &[Matcher] {
+            match m {
+                Matcher::Sequence(v) => v,
+                _ => std::slice::from_ref(m),
+            }
+        }
+
+        if items.len() < 4 || !items.len().is_multiple_of(2) {
+            return None;
+        }
+        let longest = items.iter().map(row).max_by_key(|r| r.len())?;
+        let shortest = items.iter().map(|m| row(m).len()).min()?;
+        if longest.len() == shortest {
+            return None;
+        }
+
+        // A longest row must contain the block. Try its first and last
+        // elements as markers, skipping ambiguous partitions.
+        'side: for prefix in [true, false] {
+            let (mut marked, mut plain): (Vec<_>, Vec<_>) = items.iter().map(row).partition(|r| {
+                if prefix {
+                    r.first() == longest.first()
+                } else {
+                    r.last() == longest.last()
+                }
+            });
+            if marked.len() != plain.len() {
+                continue;
+            }
+
+            // Removing the block must bring the shortest marked row down
+            // to the length of the shortest plain one.
+            let len = marked.iter().map(|r| r.len()).min()? - shortest;
+            if len == 0 {
+                continue;
+            }
+            let block = if prefix {
+                &longest[..len]
+            } else {
+                &longest[longest.len() - len..]
+            };
+            for r in &mut marked {
+                let rest = if prefix {
+                    r.strip_prefix(block)
+                } else {
+                    r.strip_suffix(block)
+                };
+                let Some(rest) = rest else { continue 'side };
+                *r = rest;
+            }
+            marked.sort_unstable();
+            plain.sort_unstable();
+            if marked != plain {
+                continue;
+            }
+
+            // Keep the original order of the plain alternatives.
+            let block = block.to_vec();
+            items.retain(|m| {
+                if prefix {
+                    !row(m).starts_with(&block)
+                } else {
+                    !row(m).ends_with(&block)
+                }
+            });
+            let optional = Matcher::Optional(Box::new(Matcher::Sequence(block)));
+            let rest = Matcher::Choice(std::mem::take(items));
+            let mut result = Matcher::Sequence(if prefix {
+                vec![optional, rest]
+            } else {
+                vec![rest, optional]
+            });
+            Normalizer.visit(&mut result);
+            return Some(result);
+        }
+        None
+    }
+
     fn normalize_choice(m: &mut Vec<Matcher>) -> Option<Matcher> {
         if m.is_empty() {
             // An empty Choice is just the empty element
@@ -399,7 +591,7 @@ impl Normalizer {
             return Some(Matcher::Choice(std::mem::take(m)));
         }
 
-        None
+        Self::optional_block(m)
     }
 
     /// Return a replacement for one rewrite. Leave the node alone on `None`.
@@ -419,6 +611,17 @@ impl Normalizer {
         while let Some(next) = Self::rewrite_once(m) {
             *m = next;
         }
+    }
+
+    // Simplify a new choice and its immediate children when all deeper
+    // subtrees are already normalized.
+    fn shallow_choice(mut alternatives: Vec<Matcher>) -> Matcher {
+        for alternative in &mut alternatives {
+            Self::normalize(alternative);
+        }
+        let mut choice = Matcher::Choice(alternatives);
+        Self::normalize(&mut choice);
+        choice
     }
 }
 
@@ -582,9 +785,7 @@ impl FoldCommonTails {
 
     /// Perform one step in folding a `Matcher::Choice`.
     fn mostcommontails_core(inp: &[Matcher]) -> Option<(Vec<usize>, Matcher)> {
-        // Determine rules with at lest one common prefix/suffix
-        // We use a BTreeMap in order to have deterministic ordering
-        // of otherwise equal elements
+        // Ordered keys break ties deterministically in mostcommongroups.
         let mut prefixes = BTreeMap::new();
         let mut suffixes = BTreeMap::new();
         for i in inp {
@@ -626,7 +827,7 @@ impl FoldCommonTails {
         new_seq.extend_from_slice(group.1);
 
         // The core
-        let mut core = group
+        let core = group
             .0
             .iter()
             .map(|s| {
@@ -638,24 +839,32 @@ impl FoldCommonTails {
                 Matcher::Sequence(c.to_vec())
             })
             .collect::<Vec<_>>();
-        // Recursivly fold this
-        Self::mostcommontails(&mut core);
-        // The exact order currently depends on the auto-derived implementation, this is only here to
-        // have *some* repeatable ordering.
-        core.sort();
-        new_seq.push(Matcher::Choice(core));
+        // Removing the common ends can expose a simplification that a
+        // greedy fold would obscure. Normalize the new wrappers first.
+        let middle = match Normalizer::shallow_choice(core) {
+            Matcher::Choice(mut choices) => {
+                Self::mostcommontails(&mut choices);
+                Normalizer::shallow_choice(choices)
+            }
+            mut replacement => {
+                // The replacement can itself contain choices that need folding.
+                Self.visit(&mut replacement);
+                Normalizer.visit(&mut replacement);
+                replacement
+            }
+        };
+        new_seq.push(middle);
 
         // The common suffix
         new_seq.extend_from_slice(group.2);
 
-        // We need to let go of the borrows into the groups, so lets collect their indexes
-        // There is some better way to arrange things than that...
+        // Find the exact sequences we borrowed, including any equal copies.
         let mut indices = group
             .0
             .into_iter()
             .filter_map(|s| {
                 inp.iter().position(|n| match n {
-                    Matcher::Sequence(t) => s == t,
+                    Matcher::Sequence(t) => std::ptr::eq(s, t),
                     _ => false,
                 })
             })
@@ -664,13 +873,10 @@ impl FoldCommonTails {
         // guarantees that .swap_remove() can remove by index without re-arrangement
         indices.sort_by(|a, b| a.cmp(b).reverse());
 
-        let mut v = Matcher::Sequence(new_seq);
-        // Ensure that we come up with a canonical representation (e.g. no Choice(Sequence(Foobar))
-        // vs. Sequence(Choice(Foobar))), so that folding the next-best candidate won't have
-        // to deal with nested structures it can't look into. This basically covers up the fact
-        // that there is no decent impl of Eq for Matcher
-        Normalizer.visit(&mut v);
-        Some((indices, v))
+        let mut folded = Matcher::Sequence(new_seq);
+        // A collapsed choice can expose a sequence to flatten.
+        Normalizer::normalize(&mut folded);
+        Some((indices, folded))
     }
 
     fn mostcommontails(inp: &mut Vec<Matcher>) {
@@ -706,6 +912,168 @@ impl TransformVisitor for FoldCommonTails {
 mod tests {
 
     use super::*;
+
+    fn literal(s: &str) -> Matcher {
+        Matcher::Literal(s.to_owned())
+    }
+
+    fn sequence(words: &str) -> Matcher {
+        Matcher::Sequence(words.split_whitespace().map(literal).collect())
+    }
+
+    #[test]
+    fn normalize_optional_blocks_at_either_end() {
+        use Matcher::{Choice, Optional, Sequence};
+        for (prefix, x, yz) in [(true, "p q x", "p q y z"), (false, "x p q", "y z p q")] {
+            let mut rules = Choice(vec![
+                sequence(x),
+                sequence("y z"),
+                literal("x"),
+                sequence(yz),
+            ]);
+            Normalizer.visit(&mut rules);
+
+            let block = Optional(Box::new(sequence("p q")));
+            let rest = Choice(vec![sequence("y z"), literal("x")]);
+            let expected = if prefix {
+                vec![block, rest]
+            } else {
+                vec![rest, block]
+            };
+            assert_eq!(rules, Sequence(expected));
+
+            // Choice equality ignores order. Check storage order separately.
+            let Sequence(parts) = &rules else {
+                unreachable!()
+            };
+            let Choice(items) = &parts[usize::from(prefix)] else {
+                unreachable!()
+            };
+            assert_eq!(items, &[sequence("y z"), literal("x")]);
+        }
+    }
+
+    #[test]
+    fn optional_block_requires_complete_pairs() {
+        for alternatives in [
+            vec![sequence("p x"), sequence("p y"), literal("x")],
+            vec![sequence("p x"), sequence("p y"), literal("x"), literal("z")],
+            vec![
+                sequence("x p q"),
+                sequence("y r q"),
+                literal("x"),
+                literal("y"),
+            ],
+        ] {
+            let original = Matcher::Choice(alternatives);
+            let mut rules = original.clone();
+            Normalizer.visit(&mut rules);
+            assert_eq!(rules, original);
+        }
+    }
+
+    #[test]
+    fn normalize_exposed_choice_before_recursive_folding() {
+        // Removing t exposes the optional a. Folding the a-prefixed
+        // alternatives first would hide their pairing with c x | c y | z.
+        let src = r#"macro_rules! example {
+            (t a c x) => {};
+            (t a c y) => {};
+            (t a z) => {};
+            (t z) => {};
+            (t c y) => {};
+            (t c x) => {};
+        }"#;
+        let mut tree = MacroRules::from(parser::parse(src).unwrap());
+        tree.foldcommontails();
+        tree.normalize();
+        assert_eq!(
+            tree.rules,
+            Matcher::Sequence(vec![
+                literal("t"),
+                Matcher::Optional(Box::new(literal("a"))),
+                Matcher::Choice(vec![
+                    literal("z"),
+                    Matcher::Sequence(vec![
+                        literal("c"),
+                        Matcher::Choice(vec![literal("x"), literal("y")]),
+                    ]),
+                ]),
+            ])
+        );
+    }
+
+    #[test]
+    fn choice_is_a_multiset() {
+        use Matcher::{Choice, Sequence};
+        let a = literal("a");
+        let b = literal("b");
+        let aab = Choice(vec![a.clone(), a.clone(), b.clone()]);
+        let baa = Choice(vec![b.clone(), a.clone(), a.clone()]);
+        let abb = Choice(vec![a.clone(), b.clone(), b.clone()]);
+
+        assert_eq!(aab, baa);
+        assert_eq!(aab.cmp(&baa), Ordering::Equal);
+        assert_eq!(aab.partial_cmp(&baa), Some(Ordering::Equal));
+        assert_ne!(aab, abb);
+        assert_ne!(aab.cmp(&abb), Ordering::Equal);
+        assert_ne!(aab, Choice(vec![a.clone(), b.clone()]));
+        assert_ne!(Sequence(vec![a.clone(), b.clone()]), Sequence(vec![b, a]));
+    }
+
+    #[test]
+    fn nested_choices_are_interchangeable_as_keys() {
+        use Matcher::{Choice, Group, Optional, Repeat, Sequence};
+        use std::collections::BTreeSet;
+
+        let nested = |a, b| Repeat {
+            content: Box::new(Group(Box::new(Sequence(vec![
+                literal("prefix"),
+                Optional(Box::new(Choice(vec![a, b]))),
+            ])))),
+            separator: Some(",".to_owned()),
+        };
+        let left = Choice(vec![nested(literal("x"), literal("y")), literal("a")]);
+        let right = Choice(vec![literal("a"), nested(literal("y"), literal("x"))]);
+        assert_eq!(left, right);
+        assert!(HashSet::from([&left]).contains(&right));
+        assert!(BTreeSet::from([&left]).contains(&right));
+        assert!(left.contains(&Choice(vec![literal("y"), literal("x")])));
+
+        let mut duplicates = Choice(vec![left.clone(), right]);
+        Normalizer.visit(&mut duplicates);
+        assert_eq!(duplicates, left);
+    }
+
+    #[test]
+    fn fold_permuted_optional_tails() {
+        // Normalizing x? | y and x | y? produces the same optional choice,
+        // even when the alternatives appear in opposite orders.
+        let src = r#"macro_rules! example {
+            (a $(x)?) => {};
+            (a y) => {};
+            (b x) => {};
+            (b $(y)?) => {};
+        }"#;
+        let original = MacroRules::from(parser::parse(src).unwrap());
+        let mut permuted = original.clone();
+        let Matcher::Choice(rules) = &mut permuted.rules else {
+            unreachable!()
+        };
+        rules.swap(2, 3);
+
+        for mut tree in [original, permuted] {
+            tree.foldcommontails();
+            tree.normalize();
+            assert_eq!(
+                tree.rules,
+                Matcher::Sequence(vec![
+                    Matcher::Choice(vec![literal("a"), literal("b")]),
+                    Matcher::Optional(Box::new(Matcher::Choice(vec![literal("x"), literal("y")]))),
+                ])
+            );
+        }
+    }
 
     #[test]
     fn fold_simple() {
