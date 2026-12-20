@@ -1075,6 +1075,7 @@ $ left : expr , $ right : expr , $ ( $ arg : tt ) + ) => { ... };
     )?;
 
     let various_examples = &[
+        include_str!("../tests/fixtures/feature_names.rs"),
         r#"macro_rules! fragments { (
 $block:block
 $expr:expr

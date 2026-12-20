@@ -77,6 +77,10 @@ mod dependencies;
 
 verify!(
     (
+        verify_feature_names,
+        include_str!("fixtures/feature_names.rs")
+    ),
+    (
         verify_syn15_token,
         r#"macro_rules! Token {
     (abstract) => { ... };

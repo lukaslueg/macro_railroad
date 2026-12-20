@@ -4,6 +4,8 @@ use crate::lowering;
 use crate::parser;
 use std::collections;
 
+mod subsequence;
+
 /// Shared CSS for macro fragment colors and legends across all Railroad themes.
 ///
 /// Use it alongside [`railroad::DEFAULT_CSS`]. Select a theme on the diagram
@@ -360,7 +362,12 @@ fn into_primitive(m: lowering::Matcher) -> Box<dyn railroad::Node> {
         lowering::Matcher::Comment(s) => Box::new(railroad::Comment::new(s)),
         lowering::Matcher::Optional(o) => into_optional(*o),
         lowering::Matcher::Choice(s) if s.is_empty() => Box::new(railroad::Empty),
-        lowering::Matcher::Choice(s) => {
+        lowering::Matcher::Choice(mut s) => {
+            if let Some(steps) = subsequence::take_steps(&mut s) {
+                return Box::new(railroad::Subsequence::new(
+                    steps.into_iter().map(into_primitive).collect(),
+                ));
+            }
             /// Maximum number of rows per column
             const MAX_ROWS_PER_COLUMN: usize = 5;
             /// Maximum number of columns. Above that, we give up and use as many rows as necessary
@@ -409,6 +416,20 @@ mod tests {
     fn assert_layout(src: &str, expected: impl Node) {
         assert_eq!(
             Diagram::new(pattern(src)).to_string(),
+            Diagram::new(expected).to_string()
+        );
+    }
+
+    #[test]
+    fn subsequence_takes_precedence_over_a_bypass_in_an_arm() {
+        let src = "macro_rules! example { ($(x)? y ;) => {}; ($($(x)? y)? b c d ;) => {}; }";
+        let mut tree = lowering::MacroRules::from(parser::parse(src).unwrap());
+        tree.optimize_tree();
+        let shared = railroad::Subsequence::new(vec![pattern("$(x)? y"), pattern("b c d")]);
+        let expected =
+            railroad::Sequence::new(vec![Box::new(shared) as Box<dyn Node>, pattern(";")]);
+        assert_eq!(
+            Diagram::new(into_primitive(tree.rules)).to_string(),
             Diagram::new(expected).to_string()
         );
     }
